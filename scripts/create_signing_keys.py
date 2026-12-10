@@ -11,7 +11,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
 parser = argparse.ArgumentParser()
-parser.add_argument('--directory', type=Path, default=Path.home()/'.local/share/folder-camera/signing')
+parser.add_argument('--directory', type=Path, default=Path.home()/'dev/sign-keys/folder-camera')
 args = parser.parse_args()
 folder = args.directory
 folder.mkdir(parents=True, exist_ok=True, mode=0o700)

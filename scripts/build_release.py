@@ -8,7 +8,7 @@ import shutil
 import subprocess
 
 parser = argparse.ArgumentParser()
-parser.add_argument('--credentials', type=Path, default=Path.home()/'.local/share/folder-camera/signing/credentials.json')
+parser.add_argument('--credentials', type=Path, default=Path.home()/'dev/sign-keys/folder-camera/credentials.json')
 parser.add_argument('--output', type=Path)
 parser.add_argument('--sdk', type=Path)
 parser.add_argument('--unsigned-apk', type=Path, help='Use an independently validated canonical unsigned APK for F-Droid parity')

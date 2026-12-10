@@ -6,7 +6,7 @@ Distribution: same GPL-3.0-or-later app, free on official F-Droid and one-time p
 
 ## Signing
 
-Private app/upload PKCS12 files and credentials are outside this repository at `~/.local/share/folder-camera/signing`. Public certificates/fingerprints here are safe to distribute. The verified AES-GCM/Scrypt recovery backup and its password must be copied by the owner to separate safe offline locations. Never place private keys/passwords in Git, tickets, store descriptions or screenshots.
+Private app/upload PKCS12 files and credentials are outside this repository at `~/dev/sign-keys/folder-camera`. Public certificates/fingerprints here are safe to distribute. The verified AES-GCM/Scrypt recovery backup and its password must be copied by the owner to separate safe offline locations. Never place private keys/passwords in Git, tickets, store descriptions or screenshots.
 
 `scripts/create_signing_keys.py` creates keys once and refuses accidental replacement. `scripts/build_release.py` signs APK with the app key and AAB with the separate upload key. Use the app key for Play App Signing import (via Google's PEPK tool and Console-provided encryption key); do not let Google generate a different app-signing identity if cross-store upgrades are required. No private key has been uploaded to Google.
 
