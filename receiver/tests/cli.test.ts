@@ -59,8 +59,10 @@ function start(args: string[], env: Record<string, string>, pairing: boolean): P
   });
 }
 
+/** Stop the CLI: SIGTERM, which it handles by closing cleanly (Windows has no signals: it ends at once there). */
 function stop(child: ChildProcess): Promise<number | null> {
   return new Promise((resolve) => {
+    if (child.exitCode !== null || child.signalCode !== null) return resolve(child.exitCode);
     child.once("exit", (code) => resolve(code));
     child.kill("SIGTERM");
   });
@@ -111,7 +113,8 @@ test("CLI: pairs, receives, refuses offline management while running, remembers 
     const busy = run(["--state", state, "--list-devices"], env);
     assert.equal(busy.status, 1);
     assert.match(busy.stderr, /in use/);
-    assert.equal(await stop(running.process), 0);
+    const code = await stop(running.process);
+    if (process.platform !== "win32") assert.equal(code, 0); // closed cleanly
     running = undefined;
 
     // no flags: the remembered root, bind and port
