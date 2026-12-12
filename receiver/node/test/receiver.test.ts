@@ -1,6 +1,6 @@
 // The compiled engine (dist/), on Node, as an embedding app runs it: real HTTPS, the phone's requests, durable
-// files. The Deno tests (../tests) cover the same engine on Deno in depth; these cover what differs on Node — the
-// node:https listener, the pid lock, node:fs publication — end to end.
+// files. The receiver's own tests (../tests) cover the engine in depth from its sources; these cover the package
+// as an app gets it — the compiled files and their exports — end to end.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, X509Certificate } from "node:crypto";
@@ -13,7 +13,7 @@ import { Receiver } from "../dist/index.js";
 
 const jpeg = await readFile(new URL("../../tests/fixtures/photo.jpg", import.meta.url));
 
-// In the repository's .work folder, as the Deno tests: the system's temp folder can sit behind a symlink (macOS'
+// In the repository's .work folder, as the receiver's tests: the system's temp folder can sit behind a symlink (macOS'
 // /var) or a short name (Windows' RUNNER~1), which the receiver rightly refuses as a root.
 const work = fileURLToPath(new URL("../../../.work/node-tests/", import.meta.url));
 async function setup() {
@@ -63,7 +63,11 @@ function photo() {
 test("pairs a phone, receives a photo durably, survives a restart, and holds its state alone", async () => {
   const f = await setup();
   const options = () =>
-    new Map([["--root", f.root], ["--bind", "127.0.0.1"], ["--port", "19611"]]);
+    new Map([
+      ["--root", f.root],
+      ["--bind", "127.0.0.1"],
+      ["--port", "19611"],
+    ]);
   let r = new Receiver(f.state, options());
   try {
     await r.init();
@@ -79,12 +83,22 @@ test("pairs a phone, receives a photo durably, survives a restart, and holds its
 
     // pairing, as the phone does with the QR code's payload
     const { pairing } = await r.pair();
-    const paired = await call(url, cert, "POST", "/v1/pair", { "Content-Type": "application/json" }, JSON.stringify({ ...pairing, deviceName: "Node phone" }));
+    const paired = await call(
+      url,
+      cert,
+      "POST",
+      "/v1/pair",
+      { "Content-Type": "application/json" },
+      JSON.stringify({ ...pairing, deviceName: "Node phone" }),
+    );
     assert.equal(paired.status, 200);
     assert.equal(paired.json.receiverId, r.auth.receiverId);
     // the certificate served is the one the QR code pins
     assert.equal(paired.fingerprint.replaceAll(":", "").toLowerCase(), started.fingerprint);
-    assert.equal(new X509Certificate(cert).fingerprint256.replaceAll(":", "").toLowerCase(), started.fingerprint);
+    assert.equal(
+      new X509Certificate(cert).fingerprint256.replaceAll(":", "").toLowerCase(),
+      started.fingerprint,
+    );
     const auth = { Authorization: `Bearer ${paired.json.token}` };
     assert.equal((await call(url, cert, "GET", "/v1/health", auth)).status, 200);
     assert.equal((await call(url, cert, "GET", "/v1/health")).status, 401);
@@ -92,12 +106,19 @@ test("pairs a phone, receives a photo durably, survives a restart, and holds its
     // a photo: in its folder, byte for byte, with a receipt
     const { meta, encoded } = photo();
     const put = () =>
-      call(url, cert, "PUT", `/v1/photos/${meta.photoId}`, {
-        ...auth,
-        "Content-Type": "image/jpeg",
-        "Content-Length": String(jpeg.length),
-        "X-FolderCamera-Metadata": encoded,
-      }, jpeg);
+      call(
+        url,
+        cert,
+        "PUT",
+        `/v1/photos/${meta.photoId}`,
+        {
+          ...auth,
+          "Content-Type": "image/jpeg",
+          "Content-Length": String(jpeg.length),
+          "X-FolderCamera-Metadata": encoded,
+        },
+        jpeg,
+      );
     const sent = await put();
     assert.equal(sent.status, 200);
     assert.equal(sent.json.sha256, meta.sha256);
@@ -113,11 +134,18 @@ test("pairs a phone, receives a photo durably, survives a restart, and holds its
     const other = photo();
     const altered = Uint8Array.from(jpeg);
     altered[100] ^= 0xff;
-    const bad = await call(url, cert, "PUT", `/v1/photos/${other.meta.photoId}`, {
-      ...auth,
-      "Content-Type": "image/jpeg",
-      "X-FolderCamera-Metadata": other.encoded,
-    }, altered);
+    const bad = await call(
+      url,
+      cert,
+      "PUT",
+      `/v1/photos/${other.meta.photoId}`,
+      {
+        ...auth,
+        "Content-Type": "image/jpeg",
+        "X-FolderCamera-Metadata": other.encoded,
+      },
+      altered,
+    );
     assert.equal(bad.status, 422);
     assert.equal(bad.json.code, "content_mismatch");
 

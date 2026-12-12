@@ -9,9 +9,14 @@ import { detectLanAddress, type LanAddress, networkAction } from "./lan.ts";
 import { listenWithFallbackAsync } from "./listen.ts";
 import { lstat, mkdir } from "node:fs/promises";
 import { isNotFound, lockState, serveTls, type StateLock, type TlsListener } from "./runtime.ts";
-import { integerOption, type ReceiverSettings, receiverSettings } from "./receiver-settings.ts";
+import {
+  integerOption,
+  type ReceiverSettings,
+  receiverSettings,
+  validBind,
+  validHost,
+} from "./receiver-settings.ts";
 import { localIp, type Receipt } from "./validation.ts";
-// @ts-types="qrcode-types"
 import QRCode from "qrcode";
 export interface Arrival extends Receipt {
   root: string;
@@ -37,11 +42,17 @@ export class Receiver {
   private bound: string | null = null;
   fingerprint: string | null = null;
   interfaceName: string | null = null;
+  readonly state: string;
+  private values: Map<string, string>;
+  private detect: () => Promise<LanAddress>;
   constructor(
-    readonly state: string,
-    private values = new Map<string, string>(),
-    private detect: () => Promise<LanAddress> = detectLanAddress,
+    state: string,
+    values = new Map<string, string>(),
+    detect: () => Promise<LanAddress> = detectLanAddress,
   ) {
+    this.state = state;
+    this.values = values;
+    this.detect = detect;
     this.auth = new Auth(state);
   }
   async init(management = false) {
@@ -98,6 +109,9 @@ export class Receiver {
       status: this.status,
       error: this.error,
       root: this.settings?.root ?? null,
+      /** The network preferences: "auto" or an IP; "ip" or a host name (ReceiverSettings). */
+      bind: this.settings?.bind ?? null,
+      host: this.settings?.host ?? null,
       endpoint: this.address,
       interfaceName: this.interfaceName,
       receiverId: this.auth.receiverId,
@@ -161,7 +175,10 @@ export class Receiver {
       this.server = server;
       this.settings.port = port;
       await durableJson(join(this.state, "receiver-config.json"), this.settings);
-      this.address = `https://${bind.includes(":") ? `[${bind}]` : bind}:${port}`;
+      // what phones are given: the host name chosen, else the address listened on
+      const host =
+        this.settings.host === "ip" ? (bind.includes(":") ? `[${bind}]` : bind) : this.settings.host;
+      this.address = `https://${host}:${port}`;
       this.bound = bind;
       this.fingerprint = tls.fingerprint;
       this.interfaceName = lan?.interfaceName ?? null;
@@ -239,6 +256,32 @@ export class Receiver {
         if (wasRunning) await this.startInner().catch(() => {});
         throw e;
       }
+      return this.snapshot();
+    });
+  }
+  /**
+   * Change the network: `bind` "auto" or one of the PC's private IPs, `host` "ip" or a local host name given to
+   * phones instead of the IP. Saved, and the listener restarted on it if it was running. Paired phones keep the
+   * address they paired with: a new host or IP means scanning a new code (or updating it in the phone app).
+   */
+  setNetwork(bind: string, host: string) {
+    return this.mutations.run(async () => {
+      if (!validBind(bind)) {
+        throw new Error("Choose automatic or one of this computer's private addresses.");
+      }
+      if (!validHost(host)) {
+        throw new Error("Enter a local host name such as pc.home.lan, or leave it empty to use the address.");
+      }
+      const wasRunning = !!this.server;
+      await this.stopInner();
+      const old = this.settings;
+      const changed = { ...old, bind, host };
+      // the command line's --bind / --host would win again at the next start
+      this.values.delete("--bind");
+      this.values.delete("--host");
+      await durableJson(join(this.state, "receiver-config.json"), changed);
+      this.settings = changed;
+      if (wasRunning) await this.startInner().catch(() => {});
       return this.snapshot();
     });
   }

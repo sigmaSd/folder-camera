@@ -1,0 +1,101 @@
+# A receiver-vX.Y.Z tag: the desktop receiver's packages for every system, attached to that tag's GitHub
+# release with the hand-written notes (receiver/docs/releases/vX.Y.Z.md) and a SHA256SUMS. Not signed with a
+# developer certificate (receiver/shell/electron/builder.yml); macOS ad-hoc.
+# The release is a draft while the builds upload, and published once all of them succeeded — never marked
+# "Latest": that stays the Android app's release (v*), which people and F-Droid look for.
+name: Receiver release
+on:
+  push:
+    tags: ["receiver-v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: receiver-release-${{ github.ref }}
+  cancel-in-progress: false
+defaults:
+  run:
+    shell: bash
+    working-directory: receiver
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The tag matches package.json's version
+        run: |
+          v=$(node -p "require('./package.json').version")
+          test "$GITHUB_REF_NAME" = "receiver-v$v" || { echo "tag $GITHUB_REF_NAME ≠ package.json receiver-v$v"; exit 1; }
+      - name: Create the draft release (the build jobs upload into it)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # the notes are written by hand (docs/releases/vX.Y.Z.md): no notes, no release
+        run: |
+          node tools/release-notes.ts "${GITHUB_REF_NAME#receiver-}" "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --draft \
+            --latest=false --title "Folder Camera Receiver ${GITHUB_REF_NAME#receiver-v}" --notes-file "$RUNNER_TEMP/notes.md"
+
+  build:
+    needs: release
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x64, os: ubuntu-24.04, args: "--linux AppImage deb rpm --x64" }
+          - { name: linux-arm64, os: ubuntu-24.04-arm, args: "--linux AppImage deb rpm --arm64" }
+          - { name: windows-x64, os: windows-2025, args: "--win nsis --x64" }
+          - { name: windows-arm64, os: windows-11-arm, args: "--win nsis --arm64" }
+          - { name: macos, os: macos-15, args: "--mac dmg zip --arm64 --x64" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: receiver/package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: receiver/pnpm-lock.yaml
+      - name: rpm tools (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y rpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vp test
+      - run: pnpm exec vp build && pnpm exec vp pack
+      - name: Package
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false" # no signing certificate looked for
+        run: pnpm exec electron-builder --config shell/electron/builder.yml ${{ matrix.args }} --publish never
+      - name: The AppImage starts, receives on loopback and quits (Linux)
+        if: runner.os == 'Linux'
+        env:
+          FOLDER_CAMERA_RECEIVER_USERDATA: ${{ runner.temp }}/userdata
+        run: |
+          app=$(ls dist/packages/*.AppImage)
+          "$app" --appimage-extract-and-run --no-sandbox --headless --smoke \
+            --state "$RUNNER_TEMP/state" --root "$RUNNER_TEMP/photos" --bind 127.0.0.1 --port 19447
+          test "$(rpm -qlp dist/packages/*.rpm | grep -c build-id)" = 0 # no .build-id links (builder.yml)
+      - name: Attach the packages to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          gh release upload "$GITHUB_REF_NAME" dist/packages/*.{AppImage,deb,rpm,exe,dmg,zip} --clobber
+
+  publish:
+    needs: [build]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: SHA256SUMS of every package, then publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir packages && cd packages
+          gh release download "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY"
+          rm -f SHA256SUMS && sha256sum * > SHA256SUMS && cat SHA256SUMS
+          gh release upload "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" SHA256SUMS --clobber
+          gh release edit "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --draft=false --latest=false

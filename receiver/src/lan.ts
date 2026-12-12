@@ -71,8 +71,9 @@ export function selectLanAddress(addresses: InterfaceAddress[], routes: DefaultR
   }
   return { address: selected.address, interfaceName: selected.name };
 }
-export async function detectLanAddress(): Promise<LanAddress> {
-  const addresses = Object.entries(networkInterfaces()).flatMap(([name, items]) =>
+/** Every address of this PC's network interfaces. */
+function interfaceAddresses(): InterfaceAddress[] {
+  return Object.entries(networkInterfaces()).flatMap(([name, items]) =>
     (items ?? []).map((item) => ({
       name,
       address: item.address,
@@ -80,6 +81,39 @@ export async function detectLanAddress(): Promise<LanAddress> {
       mac: item.mac,
     })),
   );
+}
+/** A private address of this PC that phones could reach, for the user to choose. */
+export interface LanChoice {
+  address: string;
+  interfaceName: string;
+  /** A VPN, container or virtual machine bridge: automatic detection skips it. */
+  virtual: boolean;
+}
+/**
+ * The private addresses the receiver may listen on, IPv4 first: every interface's, virtual ones included and
+ * marked (automatic detection skips them, but a user may know their network goes through one).
+ */
+export function lanChoices(addresses: InterfaceAddress[]): LanChoice[] {
+  return addresses
+    .filter(
+      (item) =>
+        !item.internal && localIp(item.address) && item.address !== "::1" && !item.address.startsWith("127."),
+    )
+    .map((item) => ({ address: item.address, interfaceName: item.name, virtual: virtual.test(item.name) }))
+    .sort(
+      (a, b) =>
+        (isIP(a.address) === 4 ? 0 : 1) - (isIP(b.address) === 4 ? 0 : 1) ||
+        Number(a.virtual) - Number(b.virtual) ||
+        a.interfaceName.localeCompare(b.interfaceName) ||
+        a.address.localeCompare(b.address),
+    );
+}
+/** This PC's private addresses, for the user to choose from (see lanChoices). */
+export function listLanChoices(): LanChoice[] {
+  return lanChoices(interfaceAddresses());
+}
+export async function detectLanAddress(): Promise<LanAddress> {
+  const addresses = interfaceAddresses();
   const routes =
     process.platform === "linux"
       ? defaultRoutes(await readFile("/proc/net/route", "utf8").catch(() => ""))

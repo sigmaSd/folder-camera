@@ -1,0 +1,6 @@
+app/ui/dist/
+.claude/worktrees/
+dist/
+.env
+node_modules/
+.vitest/

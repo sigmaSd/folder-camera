@@ -1,0 +1,56 @@
+# The desktop receiver (receiver/), on every push and pull request that touches it: format, lint, types and
+# the licenses' list (once), then the tests, the build, and the app started for real — its window drawn, and
+# headless — on Linux, Windows and macOS: what receiver-release.yml packages must pass here first.
+name: Receiver
+on:
+  push:
+    branches: [master]
+    paths: ["receiver/**", ".github/workflows/receiver.yml"]
+  pull_request:
+    paths: ["receiver/**", ".github/workflows/receiver.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: receiver-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+    defaults:
+      run:
+        shell: bash
+        working-directory: receiver
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: receiver/package.json # pnpm's version: its packageManager
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: receiver/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - if: runner.os == 'Linux'
+        run: |
+          pnpm exec vp check
+          node tools/licenses.ts --check
+      - run: pnpm exec vp test
+      - run: pnpm exec vp build && pnpm exec vp pack
+      # Ubuntu 24.04 keeps unprivileged user namespaces from Chromium's sandbox (AppArmor): let it have them
+      - if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: The app starts, its window shows the receiver ready, and it quits
+        env:
+          FOLDER_CAMERA_RECEIVER_USERDATA: ${{ runner.temp }}/userdata
+        run: |
+          smoke() { pnpm exec electron . --smoke --state "$RUNNER_TEMP/state-$1" --root "$RUNNER_TEMP/photos" --bind 127.0.0.1 --port 19447 "${@:2}"; }
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a bash -c "$(declare -f smoke); smoke window"; else smoke window; fi
+          smoke headless --headless

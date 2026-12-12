@@ -1,6 +1,6 @@
 name: Receiver engine for Node
 # The receiver engine (receiver/src) compiled for Node (receiver/node) and tested there end to end: the package
-# apps embed. The same sources are tested on Deno by desktop.yml.
+# apps embed. The sources themselves are tested by receiver.yml.
 on:
   workflow_dispatch:
   push:

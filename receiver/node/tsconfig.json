@@ -1,5 +1,5 @@
 {
-  // The receiver engine (../src, without the Deno CLI) compiled for Node: dist/*.js and their .d.ts
+  // The receiver engine (../src) compiled for Node: dist/*.js and their .d.ts
   "compilerOptions": {
     "target": "ES2023",
     "module": "ES2022",
@@ -19,6 +19,5 @@
       "qrcode": ["./node_modules/@types/qrcode"]
     }
   },
-  "include": ["../src/*.ts"],
-  "exclude": ["../src/main.ts"]
+  "include": ["../src/*.ts"]
 }

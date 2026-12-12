@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased (Android)
+
+- Pair with a receiver by host name (`pc.home.lan`, any name your network resolves to the PC), not only by IP or
+  `.local`: it keeps working when the PC's IP changes. The name must resolve to a private address, and the
+  receiver's certificate stays pinned.
+
+## Receiver 2.0.0
+
+- Choose the network the receiver listens on (Automatic, or one of the PC's private addresses), and optionally a
+  host name phones are given instead of the IP: Settings → Network, or `--bind` / `--host` (#2).
+- Says when a new receiver is out (GitHub's release list, once a day; Settings turns it off).
+- Rebuilt on Electron and Node, Deno removed: the desktop app, the command line (`pnpm cli` in receiver/), the
+  tests and CI. Same protocol, state folder and settings: phones stay paired, every phone app version works.
+- `--headless` opens no window and needs no display. Linux: AppImage, .deb, .rpm; Windows: NSIS installer (was
+  .msi); macOS: dmg and zip.
+- Windows publishes photos with a no-overwrite link instead of a write-through move (docs/security.md).
+
+## Receiver engine 1.4.0 (Node package)
+
+- `Receiver.setNetwork(bind, host)`, `listLanChoices()` and `hostName()`; the snapshot has `bind` and `host`;
+  receiver-config.json may have a `host` (absent: the IP, as before). Everything else unchanged.
+- @peculiar/x509 3.1.0.
+
 ## 1.0.6
 
 - The system back button (or back gesture) in the camera returns to the folder choice, as the camera's own back arrow does. It did nothing before.

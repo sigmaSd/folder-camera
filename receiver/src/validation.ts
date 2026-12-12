@@ -1,11 +1,12 @@
 import { isIP } from "node:net";
 
 export class HttpError extends Error {
-  constructor(
-    public code: string,
-    public status: number,
-  ) {
+  code: string;
+  status: number;
+  constructor(code: string, status: number) {
     super(code);
+    this.code = code;
+    this.status = status;
   }
 }
 export function fail(code: string, status = 400): never {
@@ -103,6 +104,22 @@ export function localIp(address: string): boolean {
   const [a, b] = address.split(".").map(Number);
   return a === 10 || a === 127 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31);
 }
+/**
+ * A name the phone looks up on the local network instead of the PC's IP (pc.home.lan, pc.local): letters, digits
+ * and hyphens in dot-separated labels, never an IP itself. The phone connects only if it resolves to a private
+ * address, and checks the certificate's fingerprint either way.
+ */
+export function hostName(value: string): boolean {
+  const name = value.toLowerCase();
+  const labels = name.split(".");
+  return (
+    name.length > 0 &&
+    name.length <= 253 &&
+    !isIP(name) &&
+    labels.every((label) => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(label)) &&
+    !/^[0-9]+$/.test(labels.at(-1)!)
+  );
+}
 export function endpoint(address: string): string {
   if (address.length > 256) fail("invalid_endpoint");
   let u: URL;
@@ -119,7 +136,7 @@ export function endpoint(address: string): string {
     u.pathname !== "/" ||
     u.search ||
     u.hash ||
-    !localIp(host)
+    !(localIp(host) || hostName(host))
   )
     fail("invalid_endpoint");
   return u.origin;

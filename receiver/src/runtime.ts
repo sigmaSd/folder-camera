@@ -1,7 +1,6 @@
-// What differs between Deno and Node for the receiver engine: the HTTPS listener, the state lock and error kinds.
-// Under Deno (CLI, desktop app) the receiver keeps Deno.serve and flock exactly as before; under Node (an app that
-// embeds the engine, such as MedStation) it uses node:https and a pid lock file. Everything else is node:* APIs,
-// which both runtimes provide.
+// The receiver engine's contact with Node itself: the HTTPS listener (node:https, with the web's Request and
+// Response for the handler), the state folder's lock (a pid file) and the error kinds the engine tells apart.
+// Used by the desktop app, the command line (app/cli.ts) and apps that embed the engine (receiver/node).
 
 import { createServer, type Server } from "node:https";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -11,39 +10,10 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 
-interface DenoFile {
-  tryLock(exclusive?: boolean): Promise<boolean>;
-  unlock(): Promise<void>;
-  truncate(len?: number): Promise<void>;
-  write(data: Uint8Array): Promise<number>;
-  close(): void;
-}
-interface DenoServer {
-  shutdown(): Promise<void>;
-  addr: { port: number };
-}
-/** The few Deno APIs the engine still uses when it runs on Deno. */
-interface DenoLike {
-  pid: number;
-  open(path: string, options: Record<string, unknown>): Promise<DenoFile>;
-  serve(
-    options: Record<string, unknown>,
-    handler: (request: Request) => Response | Promise<Response>,
-  ): DenoServer;
-  errors: Record<string, new (...args: never[]) => Error>;
-}
-export const deno = (globalThis as { Deno?: DenoLike }).Deno;
-
 const code = (e: unknown) => (e as { code?: unknown } | null)?.code;
-const denoError = (e: unknown, name: string) => !!deno?.errors?.[name] && e instanceof deno.errors[name];
-export const isNotFound = (e: unknown) => code(e) === "ENOENT" || denoError(e, "NotFound");
-export const isAlreadyExists = (e: unknown) => code(e) === "EEXIST" || denoError(e, "AlreadyExists");
-export const isAddrInUse = (e: unknown) => code(e) === "EADDRINUSE" || denoError(e, "AddrInUse");
-
-/** An error with a Node-style code, recognized by the checks above. */
-export function codedError(message: string, errorCode: string): Error {
-  return Object.assign(new Error(message), { code: errorCode });
-}
+export const isNotFound = (e: unknown) => code(e) === "ENOENT";
+export const isAlreadyExists = (e: unknown) => code(e) === "EEXIST";
+export const isAddrInUse = (e: unknown) => code(e) === "EADDRINUSE";
 
 // ---- the HTTPS listener ----
 
@@ -55,24 +25,6 @@ type Handler = (request: Request) => Promise<Response>;
 
 /** HTTPS on `hostname:port` (port 0: any free one); rejects with an AddrInUse error when the port is taken. */
 export function serveTls(
-  options: { hostname: string; port: number; cert: string; key: string },
-  handler: Handler,
-): Promise<TlsListener> {
-  if (deno) {
-    try {
-      const server = deno.serve({ ...options, onListen() {} }, handler);
-      return Promise.resolve({
-        port: server.addr.port,
-        shutdown: () => server.shutdown(),
-      });
-    } catch (e) {
-      return Promise.reject(e);
-    }
-  }
-  return serveNode(options, handler);
-}
-
-function serveNode(
   options: { hostname: string; port: number; cert: string; key: string },
   handler: Handler,
 ): Promise<TlsListener> {
@@ -145,27 +97,9 @@ export interface StateLock {
 
 /** The state folder for this process alone; null when another receiver holds it. */
 export async function lockState(path: string): Promise<StateLock | null> {
-  if (deno) {
-    const file = await deno.open(path, {
-      create: true,
-      write: true,
-      mode: 0o600,
-    });
-    if (!(await file.tryLock(true))) {
-      file.close();
-      return null;
-    }
-    await file.truncate(0);
-    await file.write(new TextEncoder().encode(String(deno.pid)));
-    return {
-      async release() {
-        await file.unlock();
-        file.close();
-      },
-    };
-  }
   // Node has no flock: the pid of the receiver holding it, free when that process is gone — and, within this
-  // process, the state folders already held
+  // process, the state folders already held. (Deno receivers before 2.0 held an flock on the same file and wrote
+  // their pid in it too, so a 1.x receiver still running is seen.)
   const key = resolve(path);
   if (held.has(key)) return null;
   const holder = Number((await readFile(path, "utf8").catch(() => "")).trim());

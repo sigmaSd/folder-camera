@@ -35,7 +35,10 @@ export class Auth {
   private serial = new Serial();
   private attempts: number[] = [];
   private state!: State;
-  constructor(readonly directory: string) {}
+  readonly directory: string;
+  constructor(directory: string) {
+    this.directory = directory;
+  }
   get receiverId() {
     return this.state.receiverId;
   }

@@ -1,5 +1,8 @@
 * text=auto
 receiver/** text eol=lf
+# …but never an image: line-ending conversion would corrupt it
+receiver/**/*.png binary
+receiver/**/*.jpg binary
 android/gradlew text eol=lf
 android/gradlew.bat text eol=crlf whitespace=cr-at-eol
 # Preserve upstream legal notices and the supplied specification verbatim.

@@ -1,0 +1,4 @@
+# The receiver's files are formatted, linted and type-checked when committed (vite.config.ts `staged`). The rest
+# of the repository (the Android app) has no Node toolchain: a commit that doesn't touch receiver/ skips this.
+git diff --cached --name-only | grep -q '^receiver/' || exit 0
+cd receiver && vp staged

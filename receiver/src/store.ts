@@ -34,13 +34,19 @@ export class PhotoStore {
   private locks = new Map<string, { serial: Serial; users: number }>();
   readonly partials: string;
   onCommitted?: (receipt: Receipt) => void;
+  readonly receiverId: string;
+  readonly maxSize: number;
+  readonly timeoutMs: number;
   constructor(
     root: string,
     state: string,
-    readonly receiverId: string,
-    readonly maxSize = 64 * 1024 * 1024,
-    readonly timeoutMs = 240_000,
+    receiverId: string,
+    maxSize = 64 * 1024 * 1024,
+    timeoutMs = 240_000,
   ) {
+    this.receiverId = receiverId;
+    this.maxSize = maxSize;
+    this.timeoutMs = timeoutMs;
     this.root = resolve(root);
     this.state = resolve(state);
     this.partials = join(this.root, ".folder-camera-partials");

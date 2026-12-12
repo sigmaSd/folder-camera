@@ -1,0 +1,70 @@
+# Packaging (`vp run dist`, after `vp build` and `vp pack`): electron-builder, into dist/packages/.
+# The package holds Electron, the main process with the receiver bundled in (dist/app/), the window's built page
+# and the icon — no node_modules: everything is bundled. Linux: AppImage (runs anywhere), .rpm and .deb (the .rpm
+# needs rpm-build and libxcrypt-compat on the machine that builds it: tools/dist-check.ts says so first;
+# `vp run appimage`, which `vp run install-app` runs, builds the AppImage alone). Windows: an NSIS installer
+# for the current user. macOS: dmg, and a zip.
+# No automatic updates (electron-updater): the receiver's releases share the repository with the Android app's,
+# so the app only says a new version is out (app/updates.ts).
+
+appId: io.github.sigmasd.foldercamera.receiver
+productName: Folder Camera Receiver
+copyright: Copyright © 2026 sigmaSd
+directories:
+  output: dist/packages
+files:
+  - dist/app/**
+  - app/ui/dist/**
+  - app/icon.png
+  - package.json
+  - "!**/node_modules/**"
+asar: true
+
+linux:
+  target: [AppImage, deb, rpm]
+  category: Graphics
+  icon: app/icon.png
+  executableName: folder-camera-receiver
+  maintainer: sigmaSd
+  synopsis: Receives Folder Camera's photos on your computer
+  description: >-
+    Receives the photos Folder Camera takes on your Android phone, over your local network, into the same
+    folders you made on the phone. Encrypted, paired with a QR code, no account and no cloud.
+  syncDesktopName: true # the window belongs to folder-camera-receiver.desktop (package.json desktopName)
+  desktop:
+    entry:
+      Name: Folder Camera Receiver
+      Comment: Receive Folder Camera's photos on this computer
+appImage:
+  artifactName: folder-camera-receiver-${version}-linux-${arch}.AppImage
+# the AppImage's runtime: the current one (libfuse 3 built in — needs only the system's fusermount3) rather
+# than electron-builder's default, which needs FUSE 2's libfuse.so.2, gone from Fedora's default install
+toolsets:
+  appimage: "1.0.3"
+deb:
+  artifactName: folder-camera-receiver_${version}_${arch}.deb
+rpm:
+  artifactName: folder-camera-receiver-${version}.${arch}.rpm
+  # no /usr/lib/.build-id links: every Electron app ships the same binaries, so two of them installed with
+  # dnf conflict ("file /usr/lib/.build-id/… conflicts with file from package …")
+  fpm: ["--rpm-rpmbuild-define", "_build_id_links none"]
+
+win:
+  target: nsis
+  icon: app/icon.png
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  artifactName: folder-camera-receiver-${version}-windows-${arch}-setup.exe
+
+mac:
+  target: [dmg, zip]
+  category: public.app-category.photography
+  icon: app/icon.png
+  # Not signed with a developer certificate (people open it once with right-click → Open). Ad-hoc signed ("-")
+  # because Apple Silicon refuses to run an app with no signature at all; without the hardened runtime, which
+  # with an ad-hoc signature rejects Electron's own frameworks.
+  identity: "-"
+  hardenedRuntime: false
+  artifactName: folder-camera-receiver-${version}-macos-${arch}.${ext}

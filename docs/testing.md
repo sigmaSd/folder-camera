@@ -1,5 +1,22 @@
 # Verification and acceptance checklist
 
+## Desktop receiver 2.0.0 on Electron and Node, host names — 2026-12-12
+
+The receiver's tests (`vp test` in receiver/, Vitest) replace the Deno tests and the Python smoke scripts: the
+engine (pairing, uploads, receipts, state lock, folder changes, LAN detection and address choices, host names), the
+command-line receiver as a real process (pairing, Unicode upload, duplicate retry, restart with remembered
+settings, offline revocation, the lock refusing a second receiver, no guessed legacy root, automatic LAN with a busy
+saved port), and the desktop app without Electron (the window server's guard, its actions, network changes, the
+update notice, the control API, launch-at-login entries). All 35 pass on Fedora; `vp lint` (type-aware) is clean.
+The app itself was started from the checkout and as a built AppImage with `--smoke`, with its window and
+`--headless` with no display: both reach "Ready to receive" and quit cleanly. Switching to Automatic with a host
+name in Settings restarted the listener on the LAN with `https://pc.home.lan:<port>` as the address phones get,
+and saved it. The engine package (`receiver/node`, 1.4.0) builds and its end-to-end test passes.
+
+Android: `TlsTest` covers host names: accepted and pinned when the name resolves to a private address, refused
+when it resolves to a public one. Not yet checked: a phone pairing by host name over a real LAN, and the Windows
+and macOS packages, which CI builds and starts (`.github/workflows/receiver.yml`).
+
 ## Back in the camera — Android 1.0.6, 2026-11-15
 
 The system back button in the camera returns to the folder choice with the current path filled in, as the camera's back arrow does; from the other screens, back still returns to the camera. `GateUiTest.confirmingAndCancelingDestinationChangesPreservesSessionAcrossRotation` presses back in the camera, checks the folder choice is shown without the shutter, and returns with "Return to camera".
@@ -79,7 +96,7 @@ Robolectric tests use a debug-only DocumentsProvider and explicitly model its ow
 - Host source/build checks use target SDK 37.0, but the available emulator image is API 34. Android 17 behavior needs a working API-37 device/emulator.
 - Receiver tests used loopback HTTPS on the Fedora host, not a phone-to-PC LAN or two physical devices. No Fedora firewall, Wi-Fi outage/reconnect, mobile-data-plus-offline-Wi-Fi routing, or large real-photo responsiveness test was performed.
 - Local/PC out-of-space behavior was fault-injected as write/receipt persistence failure. An actual full disk or filesystem power-loss test was not performed.
-- Linux static symlink protection is tested. Concurrent hostile filesystem mutation is limited by path-based Deno calls; protect root/ancestors/state. Windows junction/reparse-point and fsync/hard-link behavior are unsupported, not tested guarantees.
+- Linux static symlink protection is tested. Concurrent hostile filesystem mutation is limited by path-based Node calls; protect root/ancestors/state. Windows junction/reparse-point and fsync/hard-link behavior are unsupported, not tested guarantees.
 - SAF providers can leave a visible incomplete document while writing, and there is no universal atomic rename/fsync contract. Ambiguous orphan conflicts retain staging and require resolving the conflicting provider document before retry. Unrecoverable originals can be explicitly exported from retained staging. Provider-specific offline behavior needs device checks.
 - F-Droid submission, release signing, public source hosting, Fastlane screenshots/tags, and bit-for-bit reproducibility are deferred to release preparation. At implementation start the directory had no usable Git repository. Git was initialized later, and the completed source is now committed locally. No PR or public release was created.
 
