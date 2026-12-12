@@ -1,0 +1,1 @@
+Pair with your computer by host name (such as pc.home.lan), not only by IP address: sync keeps working when the computer's address changes. Needs the desktop receiver 2.0.0.

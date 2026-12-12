@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (Android)
+## Android 1.0.7
 
 - Pair with a receiver by host name (`pc.home.lan`, any name your network resolves to the PC), not only by IP or
   `.local`: it keeps working when the PC's IP changes. The name must resolve to a private address, and the
