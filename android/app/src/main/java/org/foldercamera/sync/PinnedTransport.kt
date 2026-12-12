@@ -38,12 +38,23 @@ data class Pairing(val receiverId: String, val endpoint: String, val fingerprint
         }
     }
 }
+/**
+ * A receiver's address: an IP, or a host name of the local network (pc.home.lan, pc.local) that keeps working when
+ * the PC's IP changes. A name is safe to accept here: connecting, it must resolve to a private address only
+ * ([pinnedClient]'s lookup, [isLocalAddress]), and the certificate is pinned whatever the name.
+ */
 fun endpoint(value: String): HttpUrl {
     require(value.length <= 256)
     val parsed = value.toHttpUrl()
     require(parsed.scheme == "https" && parsed.username.isEmpty() && parsed.password.isEmpty() && parsed.encodedPath == "/" && parsed.query == null && parsed.fragment == null)
-    require(parsed.host == "localhost" || parsed.host.endsWith(".local") || parsed.host.matches(Regex("[0-9.]+")) || parsed.host.contains(':'))
+    require(parsed.host.matches(Regex("[0-9.]+")) || parsed.host.contains(':') || isHostName(parsed.host))
     return parsed
+}
+private val hostLabel = Regex("[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
+/** Letters, digits and hyphens in dot-separated labels, not all-numeric at the end (that's an IP), as the receiver checks. */
+internal fun isHostName(host: String): Boolean {
+    val labels = host.lowercase().split('.')
+    return host.length <= 253 && labels.all { hostLabel.matches(it) } && !labels.last().all(Char::isDigit)
 }
 fun isLocalAddress(address: InetAddress): Boolean = address.isLoopbackAddress || address.isSiteLocalAddress || (address.address.size == 16 && (address.address[0].toInt() and 0xfe) == 0xfc)
 /** This trust manager belongs to exactly one endpoint, pinned to the PC's DER certificate. */

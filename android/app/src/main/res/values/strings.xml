@@ -38,7 +38,7 @@
     <string name="pc_sync">PC sync</string>
     <string name="allow_lan">Allow local network access</string>
     <string name="paired_receiver">Paired receiver: %1$s</string>
-    <string name="endpoint">HTTPS address (LAN IP or .local host)</string>
+    <string name="endpoint">HTTPS address (LAN IP or host name)</string>
     <string name="verify_address">Verify and update address</string>
     <string name="connection_verified">Receiver identity and certificate verified</string>
     <string name="upload_pending">Upload pending</string>
