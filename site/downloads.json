@@ -5,47 +5,47 @@
     "candidate": false
   },
   "receiver": {
-    "version": "1.2.0",
+    "version": "2.0.0",
     "available": true,
     "assets": [
       {
         "platform": "linux-x64",
         "label": "Linux \u00b7 x64",
-        "url": "https://github.com/sigmasd/folder-camera/releases/download/receiver-v1.2.0/folder-camera-receiver-1.2.0-linux-x64.AppImage",
-        "sha256": "f5cb616a0333d2119e0e6991cd61785a612087d4b07977bbde6dacb244a75a47"
+        "url": "https://github.com/sigmasd/folder-camera/releases/download/receiver-v2.0.0/folder-camera-receiver-2.0.0-linux-x86_64.AppImage",
+        "sha256": "e51171c92d6fffdba8c180f05be09acef71dec6991310eaedac78c993132bdf5"
       },
       {
         "platform": "linux-arm64",
         "label": "Linux \u00b7 ARM64",
-        "url": "https://github.com/sigmasd/folder-camera/releases/download/receiver-v1.2.0/folder-camera-receiver-1.2.0-linux-arm64.AppImage",
-        "sha256": "51679f27604328c33f462efc6438f26932b14af6cbf3a61fddba7ca12882885e"
+        "url": "https://github.com/sigmasd/folder-camera/releases/download/receiver-v2.0.0/folder-camera-receiver-2.0.0-linux-arm64.AppImage",
+        "sha256": "1cbfb9fcf0655f826c46b13b9e47e9c7daaf5f99fd3f4feb9aa8c3fe6bd2bd94"
       },
       {
         "platform": "windows-x64",
         "label": "Windows \u00b7 x64",
-        "url": "https://github.com/sigmasd/folder-camera/releases/download/receiver-v1.2.0/folder-camera-receiver-1.2.0-windows-x64.msi",
-        "sha256": "9f9cf34085588a194843696f0c5b6db0d1ac9628c371e0cd5d44e97b745cdc3a"
+        "url": "https://github.com/sigmasd/folder-camera/releases/download/receiver-v2.0.0/folder-camera-receiver-2.0.0-windows-x64-setup.exe",
+        "sha256": "6ee46ea1ae7877632cbf28ac64705efa0313998de14a74986594cff80c29ed0b"
       },
       {
         "platform": "windows-arm64",
         "label": "Windows \u00b7 ARM64",
-        "url": "https://github.com/sigmasd/folder-camera/releases/download/receiver-v1.2.0/folder-camera-receiver-1.2.0-windows-arm64.msi",
-        "sha256": "21652349fba13338a44332ff5eb8624d553f1e4ee7918b9485b20a8169a40378"
+        "url": "https://github.com/sigmasd/folder-camera/releases/download/receiver-v2.0.0/folder-camera-receiver-2.0.0-windows-arm64-setup.exe",
+        "sha256": "5f664be77f6b851d461f0d036906456a15416ef6f2b2aada1a230c7e0342894f"
       },
       {
         "platform": "macos-intel",
         "label": "macOS \u00b7 Intel",
-        "url": "https://github.com/sigmasd/folder-camera/releases/download/receiver-v1.2.0/folder-camera-receiver-1.2.0-macos-intel.dmg",
-        "sha256": "23383172b4c4ffba80b63690305a2b88a9d3855a4a19c4394682f8092bcacade"
+        "url": "https://github.com/sigmasd/folder-camera/releases/download/receiver-v2.0.0/folder-camera-receiver-2.0.0-macos-x64.dmg",
+        "sha256": "17c347b57658babc4762946ad6b07567da221bdc527d0799d9fdb12e5a695732"
       },
       {
         "platform": "macos-apple-silicon",
         "label": "macOS \u00b7 Apple silicon",
-        "url": "https://github.com/sigmasd/folder-camera/releases/download/receiver-v1.2.0/folder-camera-receiver-1.2.0-macos-apple-silicon.dmg",
-        "sha256": "d668f33e0017fb31d773c2af8aaa04e8af7794b0561b7a1cc7bfa90eb5773b98"
+        "url": "https://github.com/sigmasd/folder-camera/releases/download/receiver-v2.0.0/folder-camera-receiver-2.0.0-macos-arm64.dmg",
+        "sha256": "2d526c5725f7bb704c39255967b9690e12e195aa69367fbf9f5cfe8a1219442e"
       }
     ],
     "candidate": false,
-    "releaseUrl": "https://github.com/sigmaSd/folder-camera/releases/tag/receiver-v1.1.0"
+    "releaseUrl": "https://github.com/sigmaSd/folder-camera/releases/tag/receiver-v2.0.0"
   }
 }

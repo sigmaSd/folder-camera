@@ -29,6 +29,11 @@ Updated 2026-11-15 (Africa/Tunis).
 - The canonical APK was built with the official F-Droid `buildserver` image, now `sha256:1ea8bef1820bff06c2974e31b4fc4c79c364cd24231b86e71fa4b926797e0dac` (JDK 21.0.12.1, Python 3.13.5, Gradle 9.4.0): the earlier pinned digest is no longer served by GitLab and the local copy had been pruned. Source and binary scans pass. A second clean build is byte-identical, and the developer signature copied onto it reproduces the signed APK exactly. Production signature/manifest/legal assets and 16-KB ZIP/ELF alignment pass.
 - F-Droid detection, build and index publication are pending.
 
+## Receiver 2.0.0 and receiver engine 1.4.0 releases
+
+- [Desktop receiver 2.0.0 is published](https://github.com/sigmaSd/folder-camera/releases/tag/receiver-v2.0.0) on Electron and Node (Deno removed), with 12 packages (AppImage, .deb, .rpm for Linux x64/arm64; NSIS for Windows x64/arm64; dmg and zip for macOS arm64/x64) and SHA256SUMS. New: network choice and host names (#2), a new-version notice. The site's downloads now point to 2.0.0. [Receiver engine 1.4.0](https://github.com/sigmaSd/folder-camera/releases/tag/receiver-engine-v1.4.0) (Node package) adds `setNetwork`, `listLanChoices` and `hostName`.
+- Source/tag: `d92613848aa74d8411377328ce6abdfba95d0501`. [Receiver CI](https://github.com/sigmaSd/folder-camera/actions/runs/48998277611) passes on Linux, Windows and macOS (tests, build, window and headless start); the [release build](https://github.com/sigmaSd/folder-camera/actions/runs/48998950550) packaged all six targets and started the Linux x64 AppImage headless. Not yet checked: installing on Windows and macOS by hand, and a phone pairing by host name, which needs Android 1.0.7 (unreleased).
+
 ## Receiver 1.2.0 release
 
 - [Desktop receiver 1.2.0 is published](https://github.com/sigmaSd/folder-camera/releases/tag/receiver-v1.2.0) with all six native installers, SHA256SUMS and a build manifest. Its control API manages phones, arrivals and listening (`GET /devices`, `POST /devices/<id>/revoke`, `GET /arrivals`, `POST /start`, `POST /stop`), and `--exit-with-stdin` ties a receiver to the app that started it. The site's downloads now point to 1.2.0.
