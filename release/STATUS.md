@@ -1,6 +1,15 @@
 # Current release status
 
-Updated 2026-11-15 (Africa/Tunis).
+Updated 2026-12-12 (Africa/Tunis).
+
+## Android 1.0.7 release
+
+- [Android 1.0.7/versionCode 11 is published](https://github.com/sigmaSd/folder-camera/releases/tag/v1.0.7) as a stable release. The phone pairs with a receiver by host name (`pc.home.lan`), not only by IP address, so sync keeps working when the PC's address changes (#2); the name must resolve to private addresses only and the certificate stays pinned. Receiver 2.0.0 gives phones that name.
+- Source/tag: `79baf2a3f3f3d44bbe4a75ef4a8563ad1186afe8`. Production app ID and signing certificate are retained.
+- Public APK: 2,787,510 bytes; SHA-256 `d9cbb78a1b9cb31075e25d20d6dabed9114e21a2898f11556ac462d1dbf07fd0`. The public download matches the signed local artifact. AAB (upload key, not published): 6,039,585 bytes; SHA-256 `f4d1d5b9b1809a394552fa534b24fef52354b1bd7b7d6648fe6081b2362f1356`.
+- Host tests, lint and [Android/receiver CI](https://github.com/sigmaSd/folder-camera/actions/runs/49000371552) pass on the release source; `TlsTest` covers host names (accepted and pinned on a private resolution, refused on a public one). [Device acceptance](https://github.com/sigmaSd/folder-camera/actions/runs/49000371592) passes on the Android 16 4-KB and 16-KB emulators. The Android 17 (37.2) job failed before any test ran (services and user storage were not ready within ten minutes), the known emulator limitation; no Android 17 runtime success is claimed. No phone has paired by host name over a real LAN yet.
+- The canonical APK was built with the official F-Droid `buildserver-trixie` image `sha256:dee12d536b891127ee984a699ce6542486f652b740f9f8ed56a9fa5b9c8a2bf2` (JDK 21, Python 3.13.5; 1.0.6's image is no longer in F-Droid's registry); source and binary scans pass. The developer signature copied onto it reproduces the signed APK exactly. Production signature/manifest/legal assets and 16-KB ZIP/ELF alignment pass.
+- F-Droid detection, build and index publication are pending.
 
 ## Android 1.0.6 release
 

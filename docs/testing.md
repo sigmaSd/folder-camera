@@ -1,5 +1,9 @@
 # Verification and acceptance checklist
 
+## Pair by host name — Android 1.0.7, 2026-12-12
+
+Release source `79baf2a3f3f3d44bbe4a75ef4a8563ad1186afe8` passes host tests, lint and [Android/receiver CI](https://github.com/sigmaSd/folder-camera/actions/runs/49000371552), and [device acceptance](https://github.com/sigmaSd/folder-camera/actions/runs/49000371592) on the Android 16 4-KB and 16-KB emulators. The host-name checks are described in the next section. The F-Droid build image, scans and reproducibility results are in [release/STATUS.md](../release/STATUS.md).
+
 ## Desktop receiver 2.0.0 on Electron and Node, host names — 2026-12-12
 
 The receiver's tests (`vp test` in receiver/, Vitest) replace the Deno tests and the Python smoke scripts: the

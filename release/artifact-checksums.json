@@ -54,5 +54,13 @@
   "folder-camera-1.0.6.aab": {
     "bytes": 6040210,
     "sha256": "90482127db1faa7663f1eb4f73d189c6363b6ff0bbc4cf424361d78aab80fb52"
+  },
+  "folder-camera-1.0.7.apk": {
+    "bytes": 2787510,
+    "sha256": "d9cbb78a1b9cb31075e25d20d6dabed9114e21a2898f11556ac462d1dbf07fd0"
+  },
+  "folder-camera-1.0.7.aab": {
+    "bytes": 6039585,
+    "sha256": "f4d1d5b9b1809a394552fa534b24fef52354b1bd7b7d6648fe6081b2362f1356"
   }
 }

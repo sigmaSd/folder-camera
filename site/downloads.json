@@ -1,7 +1,7 @@
 {
   "android": {
-    "version": "1.0.6",
-    "url": "https://github.com/sigmasd/folder-camera/releases/download/v1.0.6/folder-camera-1.0.6.apk",
+    "version": "1.0.7",
+    "url": "https://github.com/sigmasd/folder-camera/releases/download/v1.0.7/folder-camera-1.0.7.apk",
     "candidate": false
   },
   "receiver": {
