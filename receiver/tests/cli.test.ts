@@ -8,9 +8,26 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "vite-plus/test";
 import { detectLanAddress } from "../src/lan.ts";
+import { stateDirectory } from "../src/state-directory.ts";
 import { assert, call, jpeg, meta, setup } from "./helpers.ts";
 
 const CLI = fileURLToPath(new URL("../app/cli.ts", import.meta.url));
+
+/** Every system's home and state variables, in a scratch folder: where the receiver keeps its state by default. */
+function defaultState(temp: string) {
+  const env = {
+    HOME: join(temp, "home"),
+    XDG_STATE_HOME: join(temp, "state-home"),
+    LOCALAPPDATA: join(temp, "local-app-data"),
+  };
+  const state = stateDirectory(undefined, {
+    home: env.HOME,
+    xdgStateHome: env.XDG_STATE_HOME,
+    localAppData: env.LOCALAPPDATA,
+    platform: process.platform,
+  });
+  return { env, state };
+}
 
 interface Started {
   process: ChildProcess;
@@ -66,9 +83,8 @@ const upload = (address: string, ca: string, token: string, m: ReturnType<typeof
 
 test("CLI: pairs, receives, refuses offline management while running, remembers its settings, revokes, and won't guess a legacy root", async () => {
   const f = await setup();
-  // the default state folder ($XDG_STATE_HOME/folder-camera), as with no --state
-  const env = { XDG_STATE_HOME: join(f.temp, "state-home") };
-  const state = join(env.XDG_STATE_HOME, "folder-camera");
+  // the default state folder, as with no --state
+  const { env, state } = defaultState(f.temp);
   let running: Started | undefined;
   try {
     running = await start(["--root", f.root, "--bind", "127.0.0.1", "--port", "19443", "--pair"], env, true);
@@ -139,8 +155,7 @@ test.skipIf(!lan)(
   "CLI: finds this computer's LAN by itself, skips a busy saved port, and keeps the new one",
   async () => {
     const f = await setup();
-    const env = { XDG_STATE_HOME: join(f.temp, "state-home") };
-    const state = join(env.XDG_STATE_HOME, "folder-camera");
+    const { env, state } = defaultState(f.temp);
     // a port already taken on that address, saved as the receiver's own
     const blocker: Server = createServer();
     await new Promise<void>((resolve) => blocker.listen(0, lan!.address, resolve));
