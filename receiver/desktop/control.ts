@@ -25,13 +25,23 @@ export interface ControlArrival {
   byteSize: number;
   receivedAt: number;
 }
-export const controlDevice = (
-  { id, name, createdAt }: { id: string; name: string; createdAt: number },
-): ControlDevice => ({ id, name, pairedAt: createdAt });
-export const controlArrival = (
-  { photoId, filename, relativePath, root, byteSize, receivedAt }:
-    ControlArrival,
-): ControlArrival => ({
+export const controlDevice = ({
+  id,
+  name,
+  createdAt,
+}: {
+  id: string;
+  name: string;
+  createdAt: number;
+}): ControlDevice => ({ id, name, pairedAt: createdAt });
+export const controlArrival = ({
+  photoId,
+  filename,
+  relativePath,
+  root,
+  byteSize,
+  receivedAt,
+}: ControlArrival): ControlArrival => ({
   photoId,
   filename,
   relativePath,
@@ -67,10 +77,8 @@ const revokeRoute = /^POST \/devices\/([0-9a-f-]{36})\/revoke$/;
  */
 export function controlHandler(token: string, target: ControlTarget) {
   return async (request: Request): Promise<Response> => {
-    if (
-      request.headers.has("Origin") ||
-      request.headers.get("Authorization") !== "Bearer " + token
-    ) return new Response("Forbidden", { status: 403 });
+    if (request.headers.has("Origin") || request.headers.get("Authorization") !== "Bearer " + token)
+      return new Response("Forbidden", { status: 403 });
     const route = `${request.method} ${new URL(request.url).pathname}`;
     if (route === "POST /activate") {
       target.activate();
@@ -86,18 +94,23 @@ export function controlHandler(token: string, target: ControlTarget) {
         );
       }
       const pairing = await target.pair().catch(() => null);
-      return pairing ? json(pairing) : json({
-        version: 1,
-        code: "not_running",
-        status: target.status().status,
-      }, 409);
+      return pairing
+        ? json(pairing)
+        : json(
+            {
+              version: 1,
+              code: "not_running",
+              status: target.status().status,
+            },
+            409,
+          );
     }
     if (route === "GET /devices") {
       return json({ version: 1, devices: target.devices() });
     }
     const revoke = route.match(revokeRoute);
     if (revoke) {
-      return await target.revoke(revoke[1])
+      return (await target.revoke(revoke[1]))
         ? new Response(null, { status: 204 })
         : json({ version: 1, code: "unknown_device" }, 404);
     }
@@ -106,9 +119,7 @@ export function controlHandler(token: string, target: ControlTarget) {
     }
     if (route === "POST /start" || route === "POST /stop") {
       // A start that fails is reported by the status, like one at launch.
-      await (route === "POST /start" ? target.start() : target.stop()).catch(
-        () => {},
-      );
+      await (route === "POST /start" ? target.start() : target.stop()).catch(() => {});
       return json(target.status());
     }
     return json({ version: 1, code: "not_found" }, 404);

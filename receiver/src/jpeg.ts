@@ -12,10 +12,12 @@ export function jpegHeader(bytes: Uint8Array): boolean {
     if (length < 2 || at + length > bytes.length) return false;
     if ([192, 193, 194].includes(marker)) {
       if (
-        length < 8 || bytes[at + 2] !== 8 ||
+        length < 8 ||
+        bytes[at + 2] !== 8 ||
         ((bytes[at + 3] << 8) | bytes[at + 4]) === 0 ||
         ((bytes[at + 5] << 8) | bytes[at + 6]) === 0
-      ) return false;
+      )
+        return false;
       frame = true;
     }
     if (marker === 218) return frame && length >= 6;

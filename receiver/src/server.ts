@@ -12,9 +12,7 @@ const json = (value: unknown, status = 200) =>
     },
   });
 async function boundedJson(request: Request): Promise<unknown> {
-  if (
-    request.headers.get("content-type")?.split(";")[0] !== "application/json"
-  ) fail("invalid_metadata");
+  if (request.headers.get("content-type")?.split(";")[0] !== "application/json") fail("invalid_metadata");
   const reader = request.body?.getReader();
   if (!reader) fail("invalid_metadata");
   let size = 0;
@@ -44,9 +42,7 @@ async function boundedJson(request: Request): Promise<unknown> {
       at += part.length;
     }
     try {
-      return JSON.parse(
-        new TextDecoder("utf-8", { fatal: true }).decode(bytes),
-      );
+      return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
     } catch {
       return fail("invalid_metadata");
     }
@@ -91,14 +87,9 @@ export function handler(
         return json(receipt);
       }
       if (request.method !== "PUT") fail("not_found", 404);
-      const meta = decodeMetadata(
-        request.headers.get("X-FolderCamera-Metadata"),
-        store.maxSize,
-      );
-      if (
-        meta.photoId !== id ||
-        request.headers.get("Content-Type")?.split(";")[0] !== "image/jpeg"
-      ) fail("invalid_metadata");
+      const meta = decodeMetadata(request.headers.get("X-FolderCamera-Metadata"), store.maxSize);
+      if (meta.photoId !== id || request.headers.get("Content-Type")?.split(";")[0] !== "image/jpeg")
+        fail("invalid_metadata");
       const length = request.headers.get("Content-Length");
       if (length !== null && length !== String(meta.byteSize)) {
         fail("invalid_metadata");
@@ -113,9 +104,7 @@ export function handler(
         activity?.(-1);
       }
     } catch (e) {
-      const error = e instanceof HttpError
-        ? e
-        : new HttpError("transient_failure", 503);
+      const error = e instanceof HttpError ? e : new HttpError("transient_failure", 503);
       // Stable categories only: never request headers, tokens, secrets, or destination paths.
       console.error(`request_failed code=${error.code}`);
       await request.body?.cancel().catch(() => {});

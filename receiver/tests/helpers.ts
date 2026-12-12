@@ -7,9 +7,7 @@ import type { Metadata } from "../src/validation.ts";
 import { strict as assert } from "node:assert";
 export { assert };
 // A generated development-only 16×16 JPEG; real camera behavior still needs a device.
-export const jpeg = Deno.readFileSync(
-  new URL("./fixtures/photo.jpg", import.meta.url),
-);
+export const jpeg = Deno.readFileSync(new URL("./fixtures/photo.jpg", import.meta.url));
 export function meta(overrides: Partial<Metadata> = {}): Metadata {
   return {
     version: 1,
@@ -52,8 +50,5 @@ export async function setup() {
   };
 }
 export async function rejected(fn: () => Promise<unknown>, code: string) {
-  await assert.rejects(
-    fn,
-    (e: unknown) => e instanceof Error && e.message === code,
-  );
+  await assert.rejects(fn, (e: unknown) => e instanceof Error && e.message === code);
 }

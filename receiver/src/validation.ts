@@ -1,7 +1,10 @@
 import { isIP } from "node:net";
 
 export class HttpError extends Error {
-  constructor(public code: string, public status: number) {
+  constructor(
+    public code: string,
+    public status: number,
+  ) {
     super(code);
   }
 }
@@ -11,16 +14,18 @@ export function fail(code: string, status = 400): never {
 const bytes = (s: string) => new TextEncoder().encode(s).length;
 export function segment(s: string): void {
   if (
-    !s || s === ".folder-camera-partials" || s === "." || s === ".." ||
+    !s ||
+    s === ".folder-camera-partials" ||
+    s === "." ||
+    s === ".." ||
     bytes(s) > 120 ||
-    [...s].some((c) =>
-      c.codePointAt(0)! < 32 ||
-      (c.codePointAt(0)! >= 127 && c.codePointAt(0)! <= 159)
-    ) || /[\\/:%*?"<>|]/u.test(s) ||
+    [...s].some((c) => c.codePointAt(0)! < 32 || (c.codePointAt(0)! >= 127 && c.codePointAt(0)! <= 159)) ||
+    /[\\/:%*?"<>|]/u.test(s) ||
     /[. ]$/.test(s) ||
     /^(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\..*)?$/i.test(s) ||
     /[\uD800-\uDFFF]/u.test(s)
-  ) fail("invalid_path");
+  )
+    fail("invalid_path");
 }
 export function relativePath(s: unknown): asserts s is string {
   if (typeof s !== "string" || bytes(s) > 1024 || s.split("/").length > 32) {
@@ -31,9 +36,9 @@ export function relativePath(s: unknown): asserts s is string {
 export function uuid(s: unknown): asserts s is string {
   if (
     typeof s !== "string" ||
-    !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
-      .test(s)
-  ) fail("invalid_metadata");
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(s)
+  )
+    fail("invalid_metadata");
 }
 export interface Metadata {
   version: 1;
@@ -56,11 +61,15 @@ export function metadata(value: unknown, maxSize: number): Metadata {
   if (typeof m.filename !== "string") fail("invalid_metadata");
   segment(m.filename);
   if (
-    m.version !== 1 || !m.filename.endsWith(".jpg") ||
-    m.mimeType !== "image/jpeg" || !Number.isSafeInteger(m.byteSize) ||
-    m.byteSize < 4 || typeof m.sha256 !== "string" ||
+    m.version !== 1 ||
+    !m.filename.endsWith(".jpg") ||
+    m.mimeType !== "image/jpeg" ||
+    !Number.isSafeInteger(m.byteSize) ||
+    m.byteSize < 4 ||
+    typeof m.sha256 !== "string" ||
     !/^[0-9a-f]{64}$/.test(m.sha256)
-  ) fail("invalid_metadata");
+  )
+    fail("invalid_metadata");
   if (m.byteSize > maxSize) fail("excessive_size", 413);
   return {
     version: 1,
@@ -72,22 +81,15 @@ export function metadata(value: unknown, maxSize: number): Metadata {
     sha256: m.sha256,
   };
 }
-export function decodeMetadata(
-  header: string | null,
-  maxSize: number,
-): Metadata {
+export function decodeMetadata(header: string | null, maxSize: number): Metadata {
   if (!header || header.length > 8192 || !/^[A-Za-z0-9_-]+$/.test(header)) {
     fail("invalid_metadata");
   }
   try {
-    const decoded = Uint8Array.from(
-      atob(header.replaceAll("-", "+").replaceAll("_", "/")),
-      (c) => c.charCodeAt(0),
+    const decoded = Uint8Array.from(atob(header.replaceAll("-", "+").replaceAll("_", "/")), (c) =>
+      c.charCodeAt(0),
     );
-    return metadata(
-      JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(decoded)),
-      maxSize,
-    );
+    return metadata(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(decoded)), maxSize);
   } catch (e) {
     if (e instanceof HttpError) throw e;
     return fail("invalid_metadata");
@@ -99,8 +101,7 @@ export function localIp(address: string): boolean {
     return address === "::1" || /^f[cd][0-9a-f]{2}:/i.test(address);
   }
   const [a, b] = address.split(".").map(Number);
-  return a === 10 || a === 127 || a === 192 && b === 168 ||
-    a === 172 && b >= 16 && b <= 31;
+  return a === 10 || a === 127 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31);
 }
 export function endpoint(address: string): string {
   if (address.length > 256) fail("invalid_endpoint");
@@ -112,12 +113,21 @@ export function endpoint(address: string): string {
   }
   const host = u.hostname.replace(/^\[|\]$/g, "");
   if (
-    u.protocol !== "https:" || u.username || u.password || u.pathname !== "/" ||
-    u.search || u.hash || !localIp(host)
-  ) fail("invalid_endpoint");
+    u.protocol !== "https:" ||
+    u.username ||
+    u.password ||
+    u.pathname !== "/" ||
+    u.search ||
+    u.hash ||
+    !localIp(host)
+  )
+    fail("invalid_endpoint");
   return u.origin;
 }
 export const same = (a: Metadata, b: Metadata) =>
-  a.photoId === b.photoId && a.relativePath === b.relativePath &&
-  a.filename === b.filename && a.sha256 === b.sha256 &&
-  a.byteSize === b.byteSize && a.mimeType === b.mimeType;
+  a.photoId === b.photoId &&
+  a.relativePath === b.relativePath &&
+  a.filename === b.filename &&
+  a.sha256 === b.sha256 &&
+  a.byteSize === b.byteSize &&
+  a.mimeType === b.mimeType;

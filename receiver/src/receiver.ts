@@ -8,18 +8,8 @@ import { privateMode } from "./platform.ts";
 import { detectLanAddress, type LanAddress, networkAction } from "./lan.ts";
 import { listenWithFallbackAsync } from "./listen.ts";
 import { lstat, mkdir } from "node:fs/promises";
-import {
-  isNotFound,
-  lockState,
-  serveTls,
-  type StateLock,
-  type TlsListener,
-} from "./runtime.ts";
-import {
-  integerOption,
-  type ReceiverSettings,
-  receiverSettings,
-} from "./receiver-settings.ts";
+import { isNotFound, lockState, serveTls, type StateLock, type TlsListener } from "./runtime.ts";
+import { integerOption, type ReceiverSettings, receiverSettings } from "./receiver-settings.ts";
 import { localIp, type Receipt } from "./validation.ts";
 // @ts-types="qrcode-types"
 import QRCode from "qrcode";
@@ -69,16 +59,12 @@ export class Receiver {
     }
     const lock = await lockState(path);
     if (!lock) {
-      throw new Error(
-        "Receiver state is in use; stop the running receiver before offline management.",
-      );
+      throw new Error("Receiver state is in use; stop the running receiver before offline management.");
     }
     this.lock = lock;
     await this.auth.init();
     if (management) return;
-    const saved = await readJson<ReceiverSettings>(
-      join(this.state, "receiver-config.json"),
-    );
+    const saved = await readJson<ReceiverSettings>(join(this.state, "receiver-config.json"));
     this.settings = receiverSettings(this.values, saved);
     new PhotoStore(this.settings.root, this.state, this.auth.receiverId);
     if (!saved && !this.values.has("--root")) {
@@ -96,16 +82,13 @@ export class Receiver {
         }
       }
     }
-    this.recent =
-      await readJson<Arrival[]>(join(this.state, "activity.json")) ?? [];
+    this.recent = (await readJson<Arrival[]>(join(this.state, "activity.json"))) ?? [];
   }
   snapshot() {
     if (
       this.pairing &&
       (this.pairing.expiresAt <= Date.now() ||
-        this.auth.list().some((d) =>
-          !d.revoked && d.createdAt >= this.pairing!.expiresAt - 300_000
-        ))
+        this.auth.list().some((d) => !d.revoked && d.createdAt >= this.pairing!.expiresAt - 300_000))
     ) {
       this.pairing = null;
       this.qr = null;
@@ -138,24 +121,15 @@ export class Receiver {
       const lan = this.settings.bind === "auto" ? await this.detect() : null;
       const bind = lan?.address ?? this.settings.bind;
       if (!localIp(bind)) {
-        throw new Error(
-          "Connect to a private Wi-Fi or Ethernet network to receive photos.",
-        );
+        throw new Error("Connect to a private Wi-Fi or Ethernet network to receive photos.");
       }
       const tls = await certificate(this.state, bind);
       this.store = new PhotoStore(
         this.settings.root,
         this.state,
         this.auth.receiverId,
-        integerOption("--max-mib", this.values.get("--max-mib"), 64, 1, 256) *
-          1024 * 1024,
-        integerOption(
-          "--timeout-seconds",
-          this.values.get("--timeout-seconds"),
-          240,
-          10,
-          600,
-        ) * 1000,
+        integerOption("--max-mib", this.values.get("--max-mib"), 64, 1, 256) * 1024 * 1024,
+        integerOption("--timeout-seconds", this.values.get("--timeout-seconds"), 240, 10, 600) * 1000,
       );
       await this.store.init();
       this.store.onCommitted = (receipt) => {
@@ -163,20 +137,14 @@ export class Receiver {
           { ...receipt, root: this.settings.root },
           ...this.recent.filter((r) => r.photoId !== receipt.photoId),
         ].slice(0, 30);
-        this.saveActivity.run(() =>
-          durableJson(join(this.state, "activity.json"), this.recent)
-        ).catch(() => {});
+        this.saveActivity
+          .run(() => durableJson(join(this.state, "activity.json"), this.recent))
+          .catch(() => {});
       };
       const serve = handler(
         this.auth,
         this.store,
-        integerOption(
-          "--concurrency",
-          this.values.get("--concurrency"),
-          2,
-          1,
-          8,
-        ),
+        integerOption("--concurrency", this.values.get("--concurrency"), 2, 1, 8),
         (delta) => {
           this.active += delta;
         },
@@ -186,23 +154,14 @@ export class Receiver {
         this.settings.port,
         this.values.has("--port"),
         (port) =>
-          serveTls(
-            { hostname: bind, port, cert: tls.cert, key: tls.key },
-            (request) =>
-              ready ? serve(request) : Promise.resolve(
-                new Response("Receiver starting", { status: 503 }),
-              ),
+          serveTls({ hostname: bind, port, cert: tls.cert, key: tls.key }, (request) =>
+            ready ? serve(request) : Promise.resolve(new Response("Receiver starting", { status: 503 })),
           ),
       );
       this.server = server;
       this.settings.port = port;
-      await durableJson(
-        join(this.state, "receiver-config.json"),
-        this.settings,
-      );
-      this.address = `https://${
-        bind.includes(":") ? `[${bind}]` : bind
-      }:${port}`;
+      await durableJson(join(this.state, "receiver-config.json"), this.settings);
+      this.address = `https://${bind.includes(":") ? `[${bind}]` : bind}:${port}`;
       this.bound = bind;
       this.fingerprint = tls.fingerprint;
       this.interfaceName = lan?.interfaceName ?? null;
@@ -230,10 +189,7 @@ export class Receiver {
     // The listener closes at once; do not let a stalled transfer on a vanished network block a restart.
     if (server) {
       let timer: ReturnType<typeof setTimeout> | undefined;
-      await Promise.race([
-        server.shutdown(),
-        new Promise((resolve) => timer = setTimeout(resolve, 5000)),
-      ]);
+      await Promise.race([server.shutdown(), new Promise((resolve) => (timer = setTimeout(resolve, 5000)))]);
       clearTimeout(timer);
     }
     await this.auth.cancelPairing();
@@ -296,10 +252,7 @@ export class Receiver {
       await this.mutations.run(async () => {
         if (!this.wanted) return;
         const lan = await this.detect().catch(() => null);
-        const action = networkAction(
-          this.server ? this.bound : null,
-          lan?.address ?? null,
-        );
+        const action = networkAction(this.server ? this.bound : null, lan?.address ?? null);
         if (action === "lost") {
           if (this.server) await this.stopInner();
           this.status = "error";

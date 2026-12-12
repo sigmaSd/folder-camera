@@ -28,11 +28,9 @@ export interface Pairing {
   secret: string;
   expiresAt: number;
 }
-const hash = (token: string) =>
-  createHash("sha256").update(token).digest("hex");
+const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 const equal = (a: string, b: string) =>
-  a.length === b.length &&
-  timingSafeEqual(new TextEncoder().encode(a), new TextEncoder().encode(b));
+  a.length === b.length && timingSafeEqual(new TextEncoder().encode(a), new TextEncoder().encode(b));
 export class Auth {
   private serial = new Serial();
   private attempts: number[] = [];
@@ -42,13 +40,12 @@ export class Auth {
     return this.state.receiverId;
   }
   async init() {
-    this.state = await readJson<State>(join(this.directory, "identity.json")) ??
-      {
-        version: 1,
-        receiverId: crypto.randomUUID(),
-        devices: [],
-        pending: null,
-      };
+    this.state = (await readJson<State>(join(this.directory, "identity.json"))) ?? {
+      version: 1,
+      receiverId: crypto.randomUUID(),
+      devices: [],
+      pending: null,
+    };
     if (this.state.version !== 1) {
       throw new Error("Unsupported receiver state version");
     }
@@ -81,18 +78,19 @@ export class Auth {
     return this.serial.run(async () => {
       const v = value as Record<string, unknown>;
       if (
-        !v || v.version !== 1 || v.receiverId !== this.receiverId ||
-        typeof v.secret !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(v.secret) ||
-        typeof v.deviceName !== "string" || v.deviceName.length > 80 ||
-        [...v.deviceName].some((c) =>
-          c.codePointAt(0)! < 32 || c.codePointAt(0) === 127
-        )
-      ) fail("pairing_invalid", 403);
+        !v ||
+        v.version !== 1 ||
+        v.receiverId !== this.receiverId ||
+        typeof v.secret !== "string" ||
+        !/^[A-Za-z0-9_-]{43}$/.test(v.secret) ||
+        typeof v.deviceName !== "string" ||
+        v.deviceName.length > 80 ||
+        [...v.deviceName].some((c) => c.codePointAt(0)! < 32 || c.codePointAt(0) === 127)
+      )
+        fail("pairing_invalid", 403);
       const session = this.state.pending;
-      if (
-        !session || session.expiresAt <= now ||
-        !equal(session.secretHash, hash(v.secret))
-      ) fail("pairing_invalid", 403);
+      if (!session || session.expiresAt <= now || !equal(session.secretHash, hash(v.secret)))
+        fail("pairing_invalid", 403);
       const token = randomBytes(32).toString("base64url");
       const id = crypto.randomUUID();
       this.state.pending = null;
@@ -112,9 +110,7 @@ export class Auth {
       fail("unauthenticated", 401);
     }
     const digest = hash(header.slice(7));
-    const device = this.state.devices.find((d) =>
-      !d.revoked && equal(d.tokenHash, digest)
-    );
+    const device = this.state.devices.find((d) => !d.revoked && equal(d.tokenHash, digest));
     if (!device) fail("unauthenticated", 401);
     return device.id;
   }

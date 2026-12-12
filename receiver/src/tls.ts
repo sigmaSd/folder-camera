@@ -1,19 +1,9 @@
 import "reflect-metadata";
 import { join } from "node:path";
-import {
-  createPrivateKey,
-  createPublicKey,
-  X509Certificate,
-} from "node:crypto";
+import { createPrivateKey, createPublicKey, X509Certificate } from "node:crypto";
 import { lstat, readFile } from "node:fs/promises";
 import * as x509 from "@peculiar/x509";
-import {
-  durableJson,
-  noLinks,
-  readJson,
-  syncDirectory,
-  writeNewFile,
-} from "./files.ts";
+import { durableJson, noLinks, readJson, syncDirectory, writeNewFile } from "./files.ts";
 import { privateMode } from "./platform.ts";
 import { isNotFound } from "./runtime.ts";
 interface Identity {
@@ -41,36 +31,32 @@ async function generate(bind: string): Promise<Identity> {
   const serial = crypto.getRandomValues(new Uint8Array(16));
   serial[0] &= 0x7f;
   const now = Date.now();
-  const cert = await x509.X509CertificateGenerator.createSelfSigned({
-    serialNumber: [...serial].map((n) => n.toString(16).padStart(2, "0")).join(
-      "",
-    ),
-    name: "CN=Folder Camera Receiver",
-    notBefore: new Date(now - 60_000),
-    notAfter: new Date(now + 3650 * 86400_000),
-    signingAlgorithm: { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
-    keys,
-    extensions: [
-      new x509.BasicConstraintsExtension(false, undefined, true),
-      new x509.KeyUsagesExtension(
-        x509.KeyUsageFlags.digitalSignature |
-          x509.KeyUsageFlags.keyEncipherment,
-        true,
-      ),
-      new x509.ExtendedKeyUsageExtension(["1.3.6.1.5.5.7.3.1"]),
-      new x509.SubjectAlternativeNameExtension([{ type: "ip", value: bind }]),
-    ],
-  }, crypto);
-  const bytes = new Uint8Array(
-    await crypto.subtle.exportKey("pkcs8", keys.privateKey),
+  const cert = await x509.X509CertificateGenerator.createSelfSigned(
+    {
+      serialNumber: [...serial].map((n) => n.toString(16).padStart(2, "0")).join(""),
+      name: "CN=Folder Camera Receiver",
+      notBefore: new Date(now - 60_000),
+      notAfter: new Date(now + 3650 * 86400_000),
+      signingAlgorithm: { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+      keys,
+      extensions: [
+        new x509.BasicConstraintsExtension(false, undefined, true),
+        new x509.KeyUsagesExtension(
+          x509.KeyUsageFlags.digitalSignature | x509.KeyUsageFlags.keyEncipherment,
+          true,
+        ),
+        new x509.ExtendedKeyUsageExtension(["1.3.6.1.5.5.7.3.1"]),
+        new x509.SubjectAlternativeNameExtension([{ type: "ip", value: bind }]),
+      ],
+    },
+    crypto,
   );
+  const bytes = new Uint8Array(await crypto.subtle.exportKey("pkcs8", keys.privateKey));
   const encoded = btoa(String.fromCharCode(...bytes));
   return {
     version: 1,
     cert: cert.toString("pem") + "\n",
-    key: `-----BEGIN PRIVATE KEY-----\n${
-      encoded.match(/.{1,64}/g)!.join("\n")
-    }\n-----END PRIVATE KEY-----\n`,
+    key: `-----BEGIN PRIVATE KEY-----\n${encoded.match(/.{1,64}/g)!.join("\n")}\n-----END PRIVATE KEY-----\n`,
   };
 }
 export async function certificate(state: string, bind: string) {
@@ -86,14 +72,13 @@ export async function certificate(state: string, bind: string) {
       throw e;
     }
   };
-  const haveCert = await exists(certPath), haveKey = await exists(keyPath);
+  const haveCert = await exists(certPath),
+    haveKey = await exists(keyPath);
   // Preserve CLI identities; a durable journal repairs interrupted first-time generation.
   if (!haveCert || !haveKey) {
     let identity = await readJson<Identity>(join(state, "tls-identity.json"));
     if (!identity && haveCert !== haveKey) {
-      throw new Error(
-        "Incomplete TLS identity; restore the certificate/key pair before starting",
-      );
+      throw new Error("Incomplete TLS identity; restore the certificate/key pair before starting");
     }
     if (!identity) {
       identity = await generate(bind);
@@ -102,13 +87,10 @@ export async function certificate(state: string, bind: string) {
     if (identity.version !== 1) {
       throw new Error("Unsupported TLS identity version");
     }
-    for (
-      const [path, text, exists] of [[keyPath, identity.key, haveKey], [
-        certPath,
-        identity.cert,
-        haveCert,
-      ]] as const
-    ) {
+    for (const [path, text, exists] of [
+      [keyPath, identity.key, haveKey],
+      [certPath, identity.cert, haveCert],
+    ] as const) {
       if (!exists) await writeNewFile(path, new TextEncoder().encode(text));
     }
     await syncDirectory(state);
@@ -125,7 +107,8 @@ export async function certificate(state: string, bind: string) {
         format: "der",
       }),
     )
-  ) throw new Error("TLS certificate and private key do not match");
+  )
+    throw new Error("TLS certificate and private key do not match");
   return {
     cert,
     key,

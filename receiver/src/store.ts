@@ -15,14 +15,7 @@ import {
   Serial,
   syncDirectory,
 } from "./files.ts";
-import {
-  fail,
-  HttpError,
-  type Metadata,
-  metadata,
-  type Receipt,
-  same,
-} from "./validation.ts";
+import { fail, HttpError, type Metadata, metadata, type Receipt, same } from "./validation.ts";
 
 interface StoredReceipt extends Receipt {
   storageRoot?: string;
@@ -75,9 +68,7 @@ export class PhotoStore {
     // Startup precedes serving; published files with a journal are verified before receipt repair.
     for (const name of await names(join(this.state, "journals"))) {
       if (!/^[0-9a-f-]{36}\.json$/.test(name)) continue;
-      const journal = await readJson<Journal>(
-        join(this.state, "journals", name),
-      );
+      const journal = await readJson<Journal>(join(this.state, "journals", name));
       if (!journal) continue;
       await this.recover(journal);
     }
@@ -93,17 +84,10 @@ export class PhotoStore {
   private journalPath(id: string) {
     return join(this.state, "journals", `${id}.json`);
   }
-  private async destination(
-    m: Metadata,
-    create = false,
-    root = this.root,
-  ): Promise<string> {
+  private async destination(m: Metadata, create = false, root = this.root): Promise<string> {
     if (!independentRoots(resolve(root), this.state)) fail("unsafe_root", 409);
     m = metadata(m, 256 * 1024 * 1024);
-    return join(
-      await portableDirectory(root, m.relativePath.split("/"), create),
-      m.filename,
-    );
+    return join(await portableDirectory(root, m.relativePath.split("/"), create), m.filename);
   }
   async receipt(id: string): Promise<Receipt | null> {
     const stored = await readJson<StoredReceipt>(this.receiptPath(id));
@@ -129,15 +113,9 @@ export class PhotoStore {
   }
   private async recover(j: Journal): Promise<void> {
     try {
-      const path = await this.destination(
-        j.metadata,
-        false,
-        j.storageRoot ?? this.root,
-      );
+      const path = await this.destination(j.metadata, false, j.storageRoot ?? this.root);
       const actual = await hashFile(path, j.metadata.byteSize);
-      if (
-        actual.size !== j.metadata.byteSize || actual.hash !== j.metadata.sha256
-      ) return;
+      if (actual.size !== j.metadata.byteSize || actual.hash !== j.metadata.sha256) return;
       // A different occupied file is never modified, and a hash mismatch never earns a receipt.
       const r: Receipt = {
         ...j.metadata,
@@ -155,10 +133,7 @@ export class PhotoStore {
       throw e;
     }
   }
-  protected persistReceipt(
-    receipt: Receipt,
-    storageRoot: string,
-  ): Promise<void> {
+  protected persistReceipt(receipt: Receipt, storageRoot: string): Promise<void> {
     return durableJson(this.receiptPath(receipt.photoId), {
       ...receipt,
       storageRoot,
@@ -177,10 +152,7 @@ export class PhotoStore {
       }
     }
   }
-  put(
-    m: Metadata,
-    body: ReadableStream<Uint8Array> | null,
-  ): Promise<Receipt> {
+  put(m: Metadata, body: ReadableStream<Uint8Array> | null): Promise<Receipt> {
     m = metadata(m, this.maxSize);
     const requestDeadline = Date.now() + this.timeoutMs;
     let lock = this.locks.get(m.photoId);
@@ -189,159 +161,149 @@ export class PhotoStore {
       this.locks.set(m.photoId, lock);
     }
     lock.users++;
-    return lock.serial.run(async () => {
-      let old = await this.receipt(m.photoId);
-      if (old) {
-        if (!same(old, m)) {
-          await body?.cancel();
-          fail("conflict", 409);
-        }
-      }
-      const journal = await readJson<Journal>(this.journalPath(m.photoId));
-      if (journal) {
-        if (!same(journal.metadata, m)) fail("conflict", 409);
-        await this.recover(journal);
-        const recovered = await this.receipt(m.photoId);
-        if (recovered) {
-          old = recovered;
-        }
-      }
-      if (!body) fail("invalid_content", 422);
-      const temp = `${crypto.randomUUID()}.part`;
-      const tempPath = join(this.partials, temp);
-      await noLinks(this.partials);
-      const output = await open(tempPath, "wx", 0o600);
-      let closed = false;
-      const close = async () => {
-        if (!closed) {
-          closed = true;
-          await output.close();
-        }
-      };
-      let published = false;
-      try {
-        const hash = createHash("sha256");
-        let size = 0;
-        const prefix = new Uint8Array(256 * 1024);
-        let prefixSize = 0;
-        let first = new Uint8Array(0);
-        let tail = new Uint8Array(0);
-        const reader = body.getReader();
-        const deadline = requestDeadline;
-        try {
-          while (true) {
-            const remaining = deadline - Date.now();
-            if (remaining <= 0) fail("upload_timeout", 408);
-            let timer: ReturnType<typeof setTimeout> | undefined;
-            const data = await Promise.race([
-              reader.read(),
-              new Promise<never>((_, reject) => {
-                timer = setTimeout(
-                  () => reject(new HttpError("upload_timeout", 408)),
-                  Math.min(remaining, 30_000),
-                );
-              }),
-            ]).finally(() => clearTimeout(timer));
-            if (data.done) break;
-            const head = data.value.subarray(0, prefix.length - prefixSize);
-            prefix.set(head, prefixSize);
-            prefixSize += head.length;
-            size += data.value.length;
-            if (size > m.byteSize || size > this.maxSize) {
-              fail(old ? "conflict" : "excessive_size", old ? 409 : 413);
-            }
-            if (first.length < 2) {
-              first = Uint8Array.from([
-                ...first,
-                ...data.value.subarray(0, 2 - first.length),
-              ]);
-            }
-            tail = Uint8Array.from(
-              [
-                ...tail,
-                ...data.value.subarray(Math.max(0, data.value.length - 2)),
-              ].slice(-2),
-            );
-            hash.update(data.value);
-            let at = 0;
-            while (at < data.value.length) {
-              at += (await output.write(
-                data.value,
-                at,
-                data.value.length - at,
-              )).bytesWritten;
-            }
+    return lock.serial
+      .run(async () => {
+        let old = await this.receipt(m.photoId);
+        if (old) {
+          if (!same(old, m)) {
+            await body?.cancel();
+            fail("conflict", 409);
           }
-        } catch (e) {
-          await reader.cancel().catch(() => {});
-          throw e;
-        } finally {
-          reader.releaseLock();
         }
-        if (size !== m.byteSize || hash.digest("hex") !== m.sha256) {
-          fail(old ? "conflict" : "content_mismatch", old ? 409 : 422);
+        const journal = await readJson<Journal>(this.journalPath(m.photoId));
+        if (journal) {
+          if (!same(journal.metadata, m)) fail("conflict", 409);
+          await this.recover(journal);
+          const recovered = await this.receipt(m.photoId);
+          if (recovered) {
+            old = recovered;
+          }
         }
-        if (
-          !jpegHeader(prefix.subarray(0, prefixSize)) || first[0] !== 255 ||
-          first[1] !== 216 || tail[0] !== 255 || tail[1] !== 217
-        ) fail("invalid_content", 422);
-        await output.sync();
-        await close();
-        if (old) return old;
-        return await this.commit.run(async () => {
-          const parent = await portableDirectory(
-            this.root,
-            m.relativePath.split("/"),
-            true,
-          );
-          await filenameFree(parent, m.filename);
-          const receipt: Receipt = {
-            ...m,
-            receiverId: this.receiverId,
-            receivedAt: Date.now(),
-          };
-          await durableJson(this.journalPath(m.photoId), {
-            metadata: m,
-            storageRoot: this.root,
-            temp,
-            receivedAt: receipt.receivedAt,
-            committed: false,
-          });
-          await noLinks(parent);
-          await noLinks(this.partials);
-          // Platform adapters publish without replacing an occupied name.
-          await publishFile(tempPath, join(parent, m.filename));
-          published = true;
-          await syncDirectory(parent);
-          await this.persistReceipt(receipt, this.root);
-          await rm(this.journalPath(m.photoId));
-          await syncDirectory(join(this.state, "journals"));
+        if (!body) fail("invalid_content", 422);
+        const temp = `${crypto.randomUUID()}.part`;
+        const tempPath = join(this.partials, temp);
+        await noLinks(this.partials);
+        const output = await open(tempPath, "wx", 0o600);
+        let closed = false;
+        const close = async () => {
+          if (!closed) {
+            closed = true;
+            await output.close();
+          }
+        };
+        let published = false;
+        try {
+          const hash = createHash("sha256");
+          let size = 0;
+          const prefix = new Uint8Array(256 * 1024);
+          let prefixSize = 0;
+          let first = new Uint8Array(0);
+          let tail = new Uint8Array(0);
+          const reader = body.getReader();
+          const deadline = requestDeadline;
           try {
-            this.onCommitted?.(receipt);
-          } catch { /* UI reporting cannot change a committed receipt. */ }
-          return receipt;
-        });
-      } catch (e) {
-        if (isAlreadyExists(e)) fail("conflict", 409);
-        if (e instanceof HttpError) throw e;
-        if (
-          e instanceof Error &&
-          /ENOSPC|No space left|disk full/i.test(e.message)
-        ) fail("insufficient_storage", 507);
-        fail("transient_failure", 503);
-      } finally {
-        await close().catch(() => {});
-        // Journal is retained on publication/receipt failure; startup will validate the published bytes.
-        await rm(tempPath).catch(() => {});
-        if (
-          !published
-        ) {
-          /* A prior journal is deliberately retained to bind metadata across retries. */
+            while (true) {
+              const remaining = deadline - Date.now();
+              if (remaining <= 0) fail("upload_timeout", 408);
+              let timer: ReturnType<typeof setTimeout> | undefined;
+              const data = await Promise.race([
+                reader.read(),
+                new Promise<never>((_, reject) => {
+                  timer = setTimeout(
+                    () => reject(new HttpError("upload_timeout", 408)),
+                    Math.min(remaining, 30_000),
+                  );
+                }),
+              ]).finally(() => clearTimeout(timer));
+              if (data.done) break;
+              const head = data.value.subarray(0, prefix.length - prefixSize);
+              prefix.set(head, prefixSize);
+              prefixSize += head.length;
+              size += data.value.length;
+              if (size > m.byteSize || size > this.maxSize) {
+                fail(old ? "conflict" : "excessive_size", old ? 409 : 413);
+              }
+              if (first.length < 2) {
+                first = Uint8Array.from([...first, ...data.value.subarray(0, 2 - first.length)]);
+              }
+              tail = Uint8Array.from(
+                [...tail, ...data.value.subarray(Math.max(0, data.value.length - 2))].slice(-2),
+              );
+              hash.update(data.value);
+              let at = 0;
+              while (at < data.value.length) {
+                at += (await output.write(data.value, at, data.value.length - at)).bytesWritten;
+              }
+            }
+          } catch (e) {
+            await reader.cancel().catch(() => {});
+            throw e;
+          } finally {
+            reader.releaseLock();
+          }
+          if (size !== m.byteSize || hash.digest("hex") !== m.sha256) {
+            fail(old ? "conflict" : "content_mismatch", old ? 409 : 422);
+          }
+          if (
+            !jpegHeader(prefix.subarray(0, prefixSize)) ||
+            first[0] !== 255 ||
+            first[1] !== 216 ||
+            tail[0] !== 255 ||
+            tail[1] !== 217
+          )
+            fail("invalid_content", 422);
+          await output.sync();
+          await close();
+          if (old) return old;
+          return await this.commit.run(async () => {
+            const parent = await portableDirectory(this.root, m.relativePath.split("/"), true);
+            await filenameFree(parent, m.filename);
+            const receipt: Receipt = {
+              ...m,
+              receiverId: this.receiverId,
+              receivedAt: Date.now(),
+            };
+            await durableJson(this.journalPath(m.photoId), {
+              metadata: m,
+              storageRoot: this.root,
+              temp,
+              receivedAt: receipt.receivedAt,
+              committed: false,
+            });
+            await noLinks(parent);
+            await noLinks(this.partials);
+            // Platform adapters publish without replacing an occupied name.
+            await publishFile(tempPath, join(parent, m.filename));
+            published = true;
+            await syncDirectory(parent);
+            await this.persistReceipt(receipt, this.root);
+            await rm(this.journalPath(m.photoId));
+            await syncDirectory(join(this.state, "journals"));
+            try {
+              this.onCommitted?.(receipt);
+            } catch {
+              /* UI reporting cannot change a committed receipt. */
+            }
+            return receipt;
+          });
+        } catch (e) {
+          if (isAlreadyExists(e)) fail("conflict", 409);
+          if (e instanceof HttpError) throw e;
+          if (e instanceof Error && /ENOSPC|No space left|disk full/i.test(e.message))
+            fail("insufficient_storage", 507);
+          fail("transient_failure", 503);
+        } finally {
+          await close().catch(() => {});
+          // Journal is retained on publication/receipt failure; startup will validate the published bytes.
+          await rm(tempPath).catch(() => {});
+          if (!published) {
+            /* A prior journal is deliberately retained to bind metadata across retries. */
+          }
         }
-      }
-    }).finally(() => {
-      lock!.users--;
-      if (lock!.users === 0) this.locks.delete(m.photoId);
-    });
+      })
+      .finally(() => {
+        lock!.users--;
+        if (lock!.users === 0) this.locks.delete(m.photoId);
+      });
   }
 }

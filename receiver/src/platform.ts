@@ -5,11 +5,14 @@ export const windows = process.platform === "win32";
 export function independentRoots(root: string, state: string): boolean {
   const contains = (parent: string, child: string) => {
     const path = relative(parent, child);
-    return path === "" ||
-      path !== ".." && !path.startsWith(".." + sep) && !parse(path).root;
+    return path === "" || (path !== ".." && !path.startsWith(".." + sep) && !parse(path).root);
   };
-  return root !== parse(root).root && state !== parse(state).root &&
-    !contains(root, state) && !contains(state, root);
+  return (
+    root !== parse(root).root &&
+    state !== parse(state).root &&
+    !contains(root, state) &&
+    !contains(state, root)
+  );
 }
 export function pathIdentity(path: string): string {
   const prefix = String.fromCharCode(92, 92, 63, 92);
@@ -29,8 +32,7 @@ interface Kernel32 {
 }
 type DlOpen = (path: string, symbols: Record<string, unknown>) => Kernel32;
 /** Deno's FFI, where the receiver runs on Deno (Node has none: it publishes with fs). */
-const dlopen = (globalThis as unknown as { Deno?: { dlopen?: DlOpen } }).Deno
-  ?.dlopen;
+const dlopen = (globalThis as unknown as { Deno?: { dlopen?: DlOpen } }).Deno?.dlopen;
 function windowsLibrary(open: DlOpen) {
   const system = process.env.SystemRoot;
   if (!system || !parse(system).root) {
@@ -52,11 +54,7 @@ function wide(value: string) {
  * Windows uses no-replace/write-through moves (on Node: a hard link, then the source removed); POSIX publication
  * uses hard links. An occupied target fails with EEXIST.
  */
-export async function publishFile(
-  source: string,
-  target: string,
-  replace = false,
-) {
+export async function publishFile(source: string, target: string, replace = false) {
   if (!windows || !dlopen) {
     if (replace) await rename(source, target);
     else {
@@ -66,13 +64,7 @@ export async function publishFile(
     return;
   }
   kernel ??= windowsLibrary(dlopen);
-  if (
-    !kernel.symbols.MoveFileExW(
-      wide(source),
-      wide(target),
-      0x8 | (replace ? 0x1 : 0),
-    )
-  ) {
+  if (!kernel.symbols.MoveFileExW(wide(source), wide(target), 0x8 | (replace ? 0x1 : 0))) {
     const error = kernel.symbols.GetLastError();
     if (error === 80 || error === 183) {
       throw codedError("Destination exists", "EEXIST");

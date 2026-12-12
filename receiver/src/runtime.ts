@@ -35,14 +35,10 @@ interface DenoLike {
 export const deno = (globalThis as { Deno?: DenoLike }).Deno;
 
 const code = (e: unknown) => (e as { code?: unknown } | null)?.code;
-const denoError = (e: unknown, name: string) =>
-  !!deno?.errors?.[name] && e instanceof deno.errors[name];
-export const isNotFound = (e: unknown) =>
-  code(e) === "ENOENT" || denoError(e, "NotFound");
-export const isAlreadyExists = (e: unknown) =>
-  code(e) === "EEXIST" || denoError(e, "AlreadyExists");
-export const isAddrInUse = (e: unknown) =>
-  code(e) === "EADDRINUSE" || denoError(e, "AddrInUse");
+const denoError = (e: unknown, name: string) => !!deno?.errors?.[name] && e instanceof deno.errors[name];
+export const isNotFound = (e: unknown) => code(e) === "ENOENT" || denoError(e, "NotFound");
+export const isAlreadyExists = (e: unknown) => code(e) === "EEXIST" || denoError(e, "AlreadyExists");
+export const isAddrInUse = (e: unknown) => code(e) === "EADDRINUSE" || denoError(e, "AddrInUse");
 
 /** An error with a Node-style code, recognized by the checks above. */
 export function codedError(message: string, errorCode: string): Error {
@@ -92,9 +88,7 @@ function serveNode(
       server.on("error", () => {});
       const address = server.address();
       resolve({
-        port: typeof address === "object" && address
-          ? address.port
-          : options.port,
+        port: typeof address === "object" && address ? address.port : options.port,
         shutdown: () => closeNode(server),
       });
     });
@@ -113,12 +107,7 @@ function closeNode(server: Server): Promise<void> {
   });
 }
 
-async function answer(
-  req: IncomingMessage,
-  res: ServerResponse,
-  handler: Handler,
-  hostname: string,
-) {
+async function answer(req: IncomingMessage, res: ServerResponse, handler: Handler, hostname: string) {
   try {
     const headers = new Headers();
     for (const [name, value] of Object.entries(req.headers)) {
@@ -127,9 +116,10 @@ async function answer(
       } else if (value !== undefined) headers.set(name, value);
     }
     const host = hostname.includes(":") ? `[${hostname}]` : hostname;
-    const body = req.method === "GET" || req.method === "HEAD"
-      ? undefined
-      : (Readable.toWeb(req) as unknown as ReadableStream<Uint8Array>);
+    const body =
+      req.method === "GET" || req.method === "HEAD"
+        ? undefined
+        : (Readable.toWeb(req) as unknown as ReadableStream<Uint8Array>);
     const request = new Request(`https://${host}${req.url ?? "/"}`, {
       method: req.method,
       headers,
@@ -139,10 +129,7 @@ async function answer(
     const response = await handler(request);
     res.writeHead(response.status, Object.fromEntries(response.headers));
     if (response.body) {
-      await pipeline(
-        Readable.fromWeb(response.body as unknown as NodeReadableStream),
-        res,
-      );
+      await pipeline(Readable.fromWeb(response.body as unknown as NodeReadableStream), res);
     } else res.end();
   } catch {
     if (!res.headersSent) res.writeHead(500).end();
@@ -164,7 +151,7 @@ export async function lockState(path: string): Promise<StateLock | null> {
       write: true,
       mode: 0o600,
     });
-    if (!await file.tryLock(true)) {
+    if (!(await file.tryLock(true))) {
       file.close();
       return null;
     }
