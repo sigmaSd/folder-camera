@@ -3,7 +3,8 @@
 // Electron code is in this folder, and the rest doesn't know it's there.
 //
 //   --background         start hidden behind the tray icon (launch at login)
-//   --headless           no window and no tray: other apps steer it through the control API (app/control.ts)
+//   --headless           no window and no tray: other apps steer it through the control API (app/control.ts).
+//                        With no display (Linux), add Chromium's --ozone-platform=headless: see below
 //   --exit-with-stdin    quit when the program that started this one closes our stdin (it quit or crashed)
 //   --smoke              start, check the receiver and the window are ready, quit (CI); needs --state, --root
 //                        and --bind 127.0.0.1
@@ -67,10 +68,22 @@ if (process.env.FOLDER_CAMERA_RECEIVER_USERDATA)
   app.setPath("userData", process.env.FOLDER_CAMERA_RECEIVER_USERDATA);
 // Chromium's own log lines: only fatal ones in the package (GNOME's Wayland writes one every few frames).
 if (app.isPackaged) app.commandLine.appendSwitch("log-level", "3");
-// No window at all: no display needed either (a server, a CI runner).
+// No window at all. Chromium still connects to a display at start unless the command line itself says
+// --ozone-platform=headless: Electron reads that switch before this file runs, so appending it here is too late.
+// With no display either (a server, a CI runner), Chromium would crash at start: say what to add instead.
 if (headless) {
-  if (process.platform === "linux") app.commandLine.appendSwitch("ozone-platform", "headless");
-  app.disableHardwareAcceleration(); // nothing is drawn: no GPU process to fail without a display
+  app.disableHardwareAcceleration(); // nothing is drawn: no GPU process
+  const runtime = process.env.XDG_RUNTIME_DIR;
+  const display =
+    process.env.DISPLAY || process.env.WAYLAND_DISPLAY || (runtime && existsSync(join(runtime, "wayland-0")));
+  if (
+    process.platform === "linux" &&
+    !display &&
+    !process.argv.some((a) => a === "--ozone-platform=headless")
+  ) {
+    console.error("No display: start the headless receiver with --ozone-platform=headless too.");
+    process.exit(2);
+  }
 }
 
 /** The state folder, as the command-line receiver finds it (and the 1.x macOS receiver's, if that's in use). */

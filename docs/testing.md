@@ -9,7 +9,9 @@ settings, offline revocation, the lock refusing a second receiver, no guessed le
 saved port), and the desktop app without Electron (the window server's guard, its actions, network changes, the
 update notice, the control API, launch-at-login entries). All 35 pass on Fedora; `vp lint` (type-aware) is clean.
 The app itself was started from the checkout and as a built AppImage with `--smoke`, with its window and
-`--headless` with no display: both reach "Ready to receive" and quit cleanly. Switching to Automatic with a host
+`--headless` with no display (and `--ozone-platform=headless`, see docs/desktop-receiver.md): both reach "Ready to
+receive" and quit cleanly. CI starts both on Linux, Windows and macOS; on its Linux runner (Xvfb) Electron
+sometimes crashes on its way out after the window check passed, which CI reports as a warning. Switching to Automatic with a host
 name in Settings restarted the listener on the LAN with `https://pc.home.lan:<port>` as the address phones get,
 and saved it. The engine package (`receiver/node`, 1.4.0) builds and its end-to-end test passes.
 

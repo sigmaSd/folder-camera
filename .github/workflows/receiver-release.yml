@@ -75,7 +75,7 @@ jobs:
           FOLDER_CAMERA_RECEIVER_USERDATA: ${{ runner.temp }}/userdata
         run: |
           app=$(ls dist/packages/*.AppImage)
-          "$app" --appimage-extract-and-run --no-sandbox --headless --smoke \
+          "$app" --appimage-extract-and-run --no-sandbox --headless --ozone-platform=headless --smoke \
             --state "$RUNNER_TEMP/state" --root "$RUNNER_TEMP/photos" --bind 127.0.0.1 --port 19447
           test "$(rpm -qlp dist/packages/*.rpm | grep -c build-id)" = 0 # no .build-id links (builder.yml)
       - name: Attach the packages to the release

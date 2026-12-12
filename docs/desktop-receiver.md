@@ -75,8 +75,8 @@ where earlier photos went. The app takes the same `--state`, `--root`, `--bind`,
 
 ## Headless mode
 
-`--headless` runs the receiver with no window and no tray icon (no display needed on Linux), on the same state
-folder. If it can't start (the state is in use by the command-line receiver…), it prints why and exits with status
+`--headless` runs the receiver with no window and no tray icon, on the same state folder. On Linux with no display
+(a server), add Chromium's `--ozone-platform=headless`: without it the receiver says so and exits with status 2. If it can't start (the state is in use by the command-line receiver…), it prints why and exits with status
 1. `SIGINT`/`SIGTERM` stop it cleanly and remove `desktop-instance.json`. `--background` only hides the window
 behind the tray icon (launch at login uses it).
 

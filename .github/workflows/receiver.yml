@@ -54,7 +54,7 @@ jobs:
             FOLDER_CAMERA_RECEIVER_USERDATA="$RUNNER_TEMP/userdata-$1" pnpm exec electron . --smoke \
               --state "$RUNNER_TEMP/state-$1" --root "$RUNNER_TEMP/photos" --bind 127.0.0.1 --port 19447 "${@:2}"
           }
-          smoke headless --headless
+          smoke headless --headless --ozone-platform=headless # no display (Linux): Chromium's own switch
           # Linux: a virtual display and a session bus (the tray icon talks D-Bus), as on a desktop. There, Electron
           # sometimes crashes (SIGSEGV) after the check passed, on its way out: seen only in this job, never on a
           # desktop nor in a dozen runs of the same steps (ci-debug, 2026-12-12). A crash after the check is a warning.

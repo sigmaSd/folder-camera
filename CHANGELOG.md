@@ -13,7 +13,7 @@
 - Says when a new receiver is out (GitHub's release list, once a day; Settings turns it off).
 - Rebuilt on Electron and Node, Deno removed: the desktop app, the command line (`pnpm cli` in receiver/), the
   tests and CI. Same protocol, state folder and settings: phones stay paired, every phone app version works.
-- `--headless` opens no window and needs no display. Linux: AppImage, .deb, .rpm; Windows: NSIS installer (was
+- `--headless` opens no window (with no display on Linux, add `--ozone-platform=headless`). Linux: AppImage, .deb, .rpm; Windows: NSIS installer (was
   .msi); macOS: dmg and zip.
 - Windows publishes photos with a no-overwrite link instead of a write-through move (docs/security.md).
 
